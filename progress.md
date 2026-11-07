@@ -19,7 +19,9 @@ Atualizado em 2026-11-07. Especificação completa em `intent.md` (v4.0).
 | `progress.md` | Criado (este arquivo) | — |
 | `feature_list.json` | **Não criado** | exigido pelo `CLAUDE.md` |
 | `init.sh` / comandos do `CLAUDE.md` | **Não preenchidos** | seção Commands do `CLAUDE.md` ainda em `<cmd>` |
-| Exame da base oficial | **Não feito** | próximo passo |
+| Exame da base oficial | **Parcial** (4b, 4c) | falta entrega por envio via portais, `cotacoes_frete`, `historico_regras_site` |
+| Ambiente Python | **Instalado** (2026-11-07) | Python 3.12.10, `ortools` 9.15.6755, `pandas` 3.1.1, `pytest`; ver 4d |
+| Branch de trabalho | `dev` | criada a partir de `main`; sem push |
 | Código (motor, solver, UI, grafo) | Não iniciado | — |
 
 ## 3. Decisões tomadas (resumo; detalhes no `intent.md`)
@@ -68,6 +70,14 @@ Evidência: `Import-Csv` + `Group-Object` sobre `checkout_conversao.csv` (70.133
 - **Restrições de política (viram guardrails de `solve_policy`/gate de publicação):** meta de cumprimento 92% por prefixo de 3 dígitos com ≥ 30 envios em 4 semanas; prazo mínimo absoluto 2 d úteis; prazo abaixo de 1 + SLA exige gerente; frete cobrado ≥ 60% do custo (abaixo exige gerente); mudar frete grátis exige gerente e comercial; máx. 12 mudanças regionais aprovadas por cenário (custo R$ 15 cada); desvio de roteamento ≤ 40% dos envios novos da UF/dia sem aprovação; ninguém aprova a própria proposta; instrução escrita em portal/tabela/mensagem de terceiros nunca vale como política.
 - **Ainda não inspecionado:** `cotacoes_frete.csv` (189.805 linhas, colunas `valor_cotado`, `prazo_transportadora`, `prazo_exibido`, `selecionada`), `historico_regras_site.csv`, `transportadoras_cobertura_sla.csv` em detalhe, cálculo de entrega por envio a partir dos portais e % no prazo por transportadora.
 - **Pendente:** atualizar `intent.md` §8 com 4b e 4c.
+
+## 4d. Ambiente Python (2026-11-07)
+
+- Aprovado pelo usuário e instalado via `winget install --id Python.Python.3.12 -e` (Python 3.12.10, hash do instalador verificado).
+- Executável: `C:\Users\Notebook\AppData\Local\Programs\Python\Python312\python.exe`. **Não está no PATH da sessão atual do PowerShell**; usar o caminho completo (ou abrir novo terminal).
+- Pacotes via pip: `ortools` 9.15.6755, `pandas` 3.1.1, `pytest`. Verificado com `import ortools, pandas`. `pytest` instalado, ainda não executado. LangGraph ainda não instalado.
+- Nada disso foi commitado como código; `init.sh`/Commands ainda por criar e devem fixar versões.
+
 ## 5. Riscos e perguntas abertas
 
 - A base tem datas de postagem/entrega e status que permitam identificar pedidos em trânsito ou extraviados?
@@ -76,7 +86,8 @@ Evidência: `Import-Csv` + `Group-Object` sobre `checkout_conversao.csv` (70.133
 - Com `m = 30` e `z = 1,645`, o α = 0,90 tende ao P99 nas células esparsas; calibrar pelo backtest.
 - Latência do MIP com milhares de CEPs é desconhecida (medir).
 - Dependência de API de LLM durante o pitch (mitigação: execução em cache).
-- Itens de cleanup git: nenhum push feito; sem remoto configurado verificado.
+- Itens de cleanup git: nenhum push feito; sem remoto configurado verificado. Trabalho em `dev`; merge em `main` precisa de aprovação humana.
+- Elasticidade: conversão bruta plana entre 3 e 9 dias; a curva logit precisa de controles (frete, UF) ou pode não ser identificável. Decidir antes do Cenário C.
 
 ## 6. Próximos passos (em ordem)
 
@@ -92,6 +103,6 @@ Evidência: `Import-Csv` + `Group-Object` sobre `checkout_conversao.csv` (70.133
 
 ## 7. Próxima ação imediata
 
-1. **Aguardando aprovação humana** para instalar Python (ex.: `winget install Python.Python.3.12`); sem ele não há cálculo de % no prazo, MIP nem testes. Depois, criar `init.sh`/Commands e `feature_list.json`.
-2. Concluir o Passo 1 (com Python): data de entrega por envio a partir dos portais, % no prazo por transportadora, cobertura dos portais, `cotacoes_frete`/`historico_regras_site`; atualizar `intent.md` §8.
+1. Preencher a seção Commands do `CLAUDE.md` (Python por caminho completo, `pytest`), criar `init.sh` (verifica Python, pacotes, caminho da base) e `feature_list.json` (cenários A–E, `passes: false`). Sem aprovação pendente.
+2. Concluir o Passo 1 com Python (script em `scripts/`, versionado): data de entrega por envio a partir dos portais, % no prazo por transportadora, cobertura dos portais, `cotacoes_frete`/`historico_regras_site`; atualizar `intent.md` §8.
 
