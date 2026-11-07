@@ -30,17 +30,18 @@ Atualizado em 2026-11-07 (fim de sessão). Especificação em `intent.md` (v4.0;
 |---|---|---|
 | `intent.md` v4.0 | Commitado | `e513aa9` |
 | `CLAUDE.md` Commands, `init.sh`, `feature_list.json` | Feitos | comandos com caminho completo do Python |
-| Ambiente | Python 3.12.10 (fora do PATH), ortools 9.15, pandas 3.1.1, pytest. **LangGraph não instalado** | §4d |
-| `src/freight/dstar.py` (`calc_d_star`, Wilson, shrinkage) | Feito, testado | `tests/test_dstar.py` |
-| `src/freight/solver.py` (`solve_policy`, MIP SCIP) | Feito, testado | `tests/test_solver.py` |
+| Ambiente | Python 3.12.10 (fora do PATH), ortools 9.15, pandas 3.1.1, pytest, **LangGraph instalado** (grafo v2 roda; verificado 2026-11-07) | §4d |
+| `src/freight/dstar.py` (`calc_d_star`, Wilson, shrinkage) | Feito, testado. **Fora do fluxo principal:** perdeu para "atual + 1" no Passo 7; só `solver.py`, `tests/` e `scripts/passo5-7` o importam. Router, decisão e grafo não usam | `tests/test_dstar.py`, §4f |
+| `src/freight/solver.py` (`solve_policy`, MIP SCIP) | Feito, testado. **Fora do fluxo principal** (mesma razão); roadmap | `tests/test_solver.py` |
 | Backtest (Passos 5/5b/6) | Commitado | `da80f8c`, receipts `2026-11-07-backtest.md`, `2026-11-07-latencia-gap-alpha.md` |
-| Passo 7 robustez (`scripts/passo7_robustez.py`) | Rodado, **não commitado** | ~18 s; achados §4f |
-| Passo 8 valor (`scripts/passo8_valor.py`) | Rodado, **não commitado** | ~9 s; achados §4f |
-| `tests/test_robustez.py` | **Não criado** | previsto no contrato |
-| Normalizer (`src/freight/normalizer.py`) | Não iniciado | `feature_list` item `passes:false` |
-| Grafo 3 nós | Não iniciado | `feature_list` item `passes:false` |
-| UI | Não iniciada (por último) | `feature_list` item `passes:false` |
-| Testes | 13 passed no início da sessão | `pytest tests -q` |
+| Passo 7 robustez (`scripts/passo7_robustez.py`) | Commitado | ~18 s; achados §4f |
+| Passo 8 valor (`scripts/passo8_valor.py`) | Commitado | ~9 s; achados §4f |
+| `tests/test_robustez.py` | Commitado | `pytest tests -q` |
+| Normalizer (`src/freight/normalizer.py`) | Feito | `feature_list` item `passes:true` |
+| Grafo LangGraph v2 (7 nós: coletar, candidatas, conflitos, decisor, gate, impacto, narrativa) | Feito | `src/freight/graph.py`, `tests/test_graph.py` |
+| UI | Aba do gerente feita (aprovação humana, CEP). Vitrine, raio-X e sliders: **pendente** | `feature_list` item de UI `passes:false` |
+| Testes | 91 passed (2026-11-07, 13,7 s); `compileall` sem erro | `pytest tests -q` |
+| Retroalimentação | **Não existe:** execução em lote; aprovações do gerente não voltam ao modelo; `ModeloPontualidade` só treina em scripts | `src/freight/aprovacao.py`, `ml.py` |
 | Branch | `dev`, sem push | — |
 
 ## 3. Decisões tomadas
