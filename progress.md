@@ -101,6 +101,8 @@ Atualizado em 2026-11-07 (fim de sessão). Especificação em `intent.md` (v4.0;
 
 **Ordem de corte se o tempo apertar:** Normalizer vira mapeamento fixo → Sentinela vira função → Governador mantém LLM só para propor e explicar. O grafo de 3 nós permanece.
 
-## 7. Próxima ação imediata
+## 7. Próxima ação imediata (atualizado após o MVP, 2026-11-07)
 
-Normalizer por tabela fixa (`src/freight/normalizer.py`) + teste de injeção de prompt (§6.3). Antes, opcional: cobertura factível na curva B4 e restrição de capacidade no roteamento. Sem aprovação pendente; `LangGraph` exige confirmação para instalar.
+- **Pronto e commitado:** Router por CEP, agente (modo offline), Normalizer, UI de tela única, 41 testes. ML avaliado: **empata** com o estatístico, não ligado (receipt `2026-11-07-mvp-router.md`).
+- **Falta para a demo:** (1) exportar `AI_PROXY_API_KEY` e fazer 1 chamada real em `explicar`/`consultar` (nunca exercitado); (2) olhar a UI no navegador; (3) grafo de 3 nós (LangGraph não instalado, pedir confirmação); (4) `feature_list`: UI e grafo seguem `passes:false`.
+- Risco: a "IA" visível hoje é o LLM com guardrail; o ML não agregou.

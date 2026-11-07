@@ -73,7 +73,8 @@
       "Linha com instrucao a IA em portal_rapido_sul nao altera nenhum status",
       "Teste deterministico cobre o caso"
     ],
-    "passes": false
+    "passes": true,
+    "evidence": "tests/test_normalizer.py (4 passed) + dado real: 25.020 entregues = passo1; injecao vira 'outro' (2026-11-07)"
   },
   {
     "category": "functional",
