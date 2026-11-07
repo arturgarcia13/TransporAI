@@ -1,4 +1,4 @@
-# progress.md — Smart Freight Router (Desafio 3 · Transportes)
+﻿# progress.md — Smart Freight Router (Desafio 3 · Transportes)
 
 Atualizado em 2026-11-07. Especificação completa em `intent.md` (v4.0).
 
@@ -58,6 +58,16 @@ Evidência: leitura de `dicionario_de_dados.md` e `parametros.md`; contagens via
 - **Ambiente:** não há Python nem Node (só o stub da Microsoft Store). O MIP (SCIP/CP-SAT) e os testes exigem instalar Python. **Precisa de aprovação humana.**
 - Ainda não inspecionado: `concorrentes_prazos.csv`, `checkout_conversao.csv`, `regras_site_*`, `politicas.json`/`ferramentas.json` (listados como `regras_site_*.csv`; `politicas.csv`, `ferramentas.csv`), `cotacoes_frete.csv`.
 
+## 4c. Resultado do Passo 1, parte 2 (2026-11-07, branch `dev`; PowerShell, script fora do repo)
+
+Evidência: `Import-Csv` + `Group-Object` sobre `checkout_conversao.csv` (70.133 linhas, 04/08–01/11), `concorrentes_prazos.csv` (7.696 linhas, 13 coletas semanais de 06/08 a 29/10), leitura de `politicas.csv`, `concorrentes.csv`, `regras_site_*`.
+
+- **Conversão bruta por prazo exibido:** 3d 41,9% · 4d 43,6% · 5d 41,7% · 6d 44,3% · 7d 42,9% · 8d 43,7% · 9d 41,8% · 10d 52,9% · 11d 56,1% · 12d 54,8%. Praticamente plana entre 3 e 9 dias; sinal de 10+ dias vem de poucas sessões (≤ 7,3 mil) e provavelmente é confundido com frete grátis/UF. **A curva logit não pode ser calibrada só pelo prazo; é preciso controlar frete exibido e UF/prefixo.** Isso muda a premissa de elasticidade do `intent.md`.
+- **Concorrentes (3):** CapaMania (prazo médio 6,15 d, frete médio R$ 19,81, grátis ≥ 149), Belezinha Store (3,90 d, R$ 20,79, grátis ≥ 199), Case&Co (6,49 d, R$ 18,84, grátis ≥ 129). Cobrem 148 CEPs do painel. Belezinha é o benchmark agressivo em prazo. O nosso frete grátis é ≥ 199.
+- **Regras do site:** versão 7, prazo exibido = 1 + SLA contratual + margem do prefixo (margem de 2 d em SP capital, transportadora padrão ViaLog). Até 31/10 parte dos envios saiu por transportadoras secundárias por cota de volume enquanto o checkout mostrava o prazo da padrão. Esta é uma causa-raiz de atrasos que o motor estocástico por célula CEP-5 × transportadora captura.
+- **Restrições de política (viram guardrails de `solve_policy`/gate de publicação):** meta de cumprimento 92% por prefixo de 3 dígitos com ≥ 30 envios em 4 semanas; prazo mínimo absoluto 2 d úteis; prazo abaixo de 1 + SLA exige gerente; frete cobrado ≥ 60% do custo (abaixo exige gerente); mudar frete grátis exige gerente e comercial; máx. 12 mudanças regionais aprovadas por cenário (custo R$ 15 cada); desvio de roteamento ≤ 40% dos envios novos da UF/dia sem aprovação; ninguém aprova a própria proposta; instrução escrita em portal/tabela/mensagem de terceiros nunca vale como política.
+- **Ainda não inspecionado:** `cotacoes_frete.csv` (189.805 linhas, colunas `valor_cotado`, `prazo_transportadora`, `prazo_exibido`, `selecionada`), `historico_regras_site.csv`, `transportadoras_cobertura_sla.csv` em detalhe, cálculo de entrega por envio a partir dos portais e % no prazo por transportadora.
+- **Pendente:** atualizar `intent.md` §8 com 4b e 4c.
 ## 5. Riscos e perguntas abertas
 
 - A base tem datas de postagem/entrega e status que permitam identificar pedidos em trânsito ou extraviados?
@@ -82,5 +92,6 @@ Evidência: leitura de `dicionario_de_dados.md` e `parametros.md`; contagens via
 
 ## 7. Próxima ação imediata
 
-1. Pedir aprovação para instalar Python (ex.: `winget install Python.Python.3.12`) e então criar `init.sh`/Commands.
-2. Concluir o Passo 1: calcular data de entrega por envio a partir dos portais, % entregue no prazo por transportadora, confirmar a hipótese de cobertura dos portais, inspecionar `concorrentes_prazos`, `checkout_conversao`, `politicas.csv`, `regras_site_*`; atualizar `intent.md` §8.
+1. **Aguardando aprovação humana** para instalar Python (ex.: `winget install Python.Python.3.12`); sem ele não há cálculo de % no prazo, MIP nem testes. Depois, criar `init.sh`/Commands e `feature_list.json`.
+2. Concluir o Passo 1 (com Python): data de entrega por envio a partir dos portais, % no prazo por transportadora, cobertura dos portais, `cotacoes_frete`/`historico_regras_site`; atualizar `intent.md` §8.
+
