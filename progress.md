@@ -101,9 +101,10 @@ Atualizado em 2026-11-07 (fim de sessão). Especificação em `intent.md` (v4.0;
 
 **Ordem de corte se o tempo apertar:** Normalizer vira mapeamento fixo → Sentinela vira função → Governador mantém LLM só para propor e explicar. O grafo de 3 nós permanece.
 
-## 7. Próxima ação imediata (atualizado após o MVP, 2026-11-07)
+## 7. Próxima ação imediata (atualizado, pivô para o gestor)
 
-- **Pronto e commitado:** Router por CEP, agente (modo offline), Normalizer, UI de tela única, 41 testes. ML avaliado: **empata** com o estatístico, não ligado (receipt `2026-11-07-mvp-router.md`).
-- **UI verificada no navegador (2026-11-07):** CEP, slider, selo de baixa confiança, tabela, gráfico, explicação por IA e pergunta em linguagem natural funcionam; sem erros no console. **Falta:** (2) grafo de 3 nós (LangGraph não instalado, pedir confirmação); (3) `feature_list`: UI e grafo seguem `passes:false`. LLM real já validado (receipt).
-- Risco: a "IA" visível hoje é o LLM com guardrail; o ML não agregou.
-
+- **Produto (2026-11-07, pedido do usuário):** público = empresa que contrata transportadoras; decisão = **qual transportadora exibir** por prefixo-3 (lucro esperado por sessão) + LLM que apresenta métricas ao gestor; tudo em grafo. Contrato: `intent_gestor.md`.
+- **Pronto:** `decisao.py`, `metricas.py`, `analista.py` (LLM real validado, guardrail de números), `graph.py` (LangGraph, 6 nós, gate em código), UI com aba "Visão do gestor" (5 testes). 61 testes verdes.
+- **Achados:** margem −R$ 9,14/envio (subsídio R$ 361.926); pontualidade 88,5% vs meta 92%; 12 trocas propostas, ganho ~R$ 0,9–2,1/sessão cada, **8 de 12 com confiança baixa (n<10)**; efeito do prazo na conversão não identificável (declarado).
+- **Corrigido:** fórmula C_atraso do contrato (dava R$ 1.250/atraso) → total indenizado / nº de atrasados; `passo1_entregas.BASE` ignorava pasta inválida de `argv[1]` (teste dependia da ordem).
+- **Falta:** (1) olhar a aba do gestor no navegador (extensão do Chrome desconectou); (2) decidir `n_min` (5 hoje; 10 reduz risco); (3) receipt desta unidade; (4) rotacionar o token do AI Proxy.

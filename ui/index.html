@@ -31,11 +31,17 @@ tr.rec{background:var(--hl);font-weight:700}
 .err{color:var(--bad)}.mut{color:var(--mut);font-size:.85rem}
 svg{width:100%;height:auto;max-height:300px}
 #warn{margin-top:8px;padding:8px;border-left:4px solid var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.tabs{display:flex;gap:6px;margin-top:8px}.tabs button[aria-selected=true]{background:var(--ac);color:#fff;border-color:var(--ac)}
+.kpi{border:1px solid var(--bd);border-radius:8px;padding:8px;background:var(--bg)}.kpi .v{font-size:1.25rem;font-weight:700}
+.neg{color:var(--bad)}.pos{color:var(--ok)}
+#gaviso{margin-top:12px;padding:8px;border-left:4px solid var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent);font-size:.9rem}
 </style>
 </head>
 <body>
 <main>
 <header><h1>Smart Freight Router</h1><button id="tema" type="button" aria-label="Alternar tema">Tema</button></header>
+<div class="tabs" role="tablist"><button type="button" role="tab" id="tb-cep" aria-selected="true">Consulta CEP</button><button type="button" role="tab" id="tb-gestor" aria-selected="false">Visão do gestor</button></div>
+<div id="v-cep">
 <form id="f" class="card row" autocomplete="off">
  <div style="flex:1 1 160px"><label for="cep">CEP de destino</label>
   <input id="cep" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000" value="01310-100"></div>
@@ -60,6 +66,17 @@ svg{width:100%;height:auto;max-height:300px}
  <button type="submit">Perguntar</button>
  <div id="pa" style="flex-basis:100%"></div>
 </form>
+</div>
+<div id="v-gestor" hidden>
+ <div id="gaviso" role="note"><b>Aviso:</b> o efeito do prazo exibido na conversão não é identificável nos dados (conversão plana de 3 a 9 dias). O ΔEV é mostrado em três hipóteses de sensibilidade; nenhuma proposta é aplicada sem aprovação humana.</div>
+ <div class="row" style="margin-top:8px"><button type="button" id="grf">Recalcular</button><span id="gmsg" class="err" role="alert"></span></div>
+ <div class="card"><h2>Indicadores</h2><div class="grid" id="gk"></div><p class="mut" id="gper"></p></div>
+ <div class="card"><h2>Narrativa</h2><p id="gnar" class="mut">Carregando narrativa...</p><span class="mut" id="gnarr"></span></div>
+ <div class="card"><h2>Propostas por prefixo (pendentes de aprovação humana)</h2><p class="mut" id="gpsum"></p><div class="wrap"><table id="gpt"></table></div></div>
+ <div class="card"><h2>Por transportadora</h2><div id="gbar"></div></div>
+ <div class="card"><h2>Piores prefixos (pontualidade, n≥30)</h2><div class="wrap"><table id="gpw"></table></div></div>
+ <div class="card"><h2>Trace do grafo</h2><div class="wrap"><table id="gtr"></table></div></div>
+</div>
 </main>
 <script>
 (function(){
@@ -135,6 +152,55 @@ $("q").addEventListener("submit",function(ev){ev.preventDefault();var q=$("pq").
   o.appendChild(el("p",null,j.texto!=null?j.texto:(j.resposta!=null?j.resposta:JSON.stringify(j))));
   o.appendChild(el("span",{"class":"mut"},(j.usou_llm?"IA":"regra")+" | "+(j.custo_usd==null?"custo n/d":"US$ "+Number(j.custo_usd).toFixed(4))))})
  .catch(function(e){clear(o);o.appendChild(el("span",{"class":"err"},e.message))})});
+
+var gLoaded=false,gseq=0;
+function show(w){var g=w==="gestor";$("v-cep").hidden=g;$("v-gestor").hidden=!g;
+ $("tb-cep").setAttribute("aria-selected",String(!g));$("tb-gestor").setAttribute("aria-selected",String(g));
+ if(g&&!gLoaded)gload(false)}
+$("tb-cep").onclick=function(){show("cep")};$("tb-gestor").onclick=function(){show("gestor")};
+function num(v,d){return v==null||isNaN(Number(v))?"-":Number(v).toFixed(d==null?2:d).replace(".",",")}
+function sgn(v,d){if(v==null||isNaN(Number(v)))return "-";var n=Number(v);return (n>0?"+":"")+num(n,d)}
+function table(t,head,rows){clear(t);var h=el("tr");head.forEach(function(c){h.appendChild(el("th",null,c))});t.appendChild(h);
+ rows.forEach(function(r){var tr=el("tr");r.forEach(function(c){var o=c&&typeof c==="object"?c:{v:c};
+  tr.appendChild(el("td",o.c?{"class":o.c}:null,o.v==null?"-":o.v))});t.appendChild(tr)})}
+function dcls(v,inv){v=Number(v);if(!v)return "";return (inv?v>0:v<0)?"pos":"neg"}
+function gload(refresh){var my=++gseq;$("gmsg").textContent="";$("gnar").textContent="Carregando narrativa...";$("gnarr").textContent="";
+ get("/api/gestor"+(refresh?"?refresh=1":"")).then(function(r){if(my!==gseq)return;gLoaded=true;grender(r);
+  get("/api/gestor/narrativa").then(function(n){if(my!==gseq)return;
+   $("gnar").textContent=n.texto||"Sem narrativa disponível.";
+   $("gnarr").textContent=(n.usou_llm?"IA":"regra")+" | "+(n.custo_usd==null?"custo n/d":"US$ "+Number(n.custo_usd).toFixed(4))})
+  .catch(function(e){if(my===gseq)$("gnar").textContent="Narrativa indisponível: "+e.message})})
+ .catch(function(e){if(my===gseq){$("gmsg").textContent=e.message;$("gnar").textContent=""}})}
+$("grf").onclick=function(){gload(true)};
+function grender(r){var m=r.metricas||{},g=$("gk");clear(g);
+ var meta=m.meta,pt=m.pontualidade,ok=pt!=null&&meta!=null&&pt>=meta;
+ [["Pontualidade vs meta",pct(pt)+" / "+pct(meta),ok?"pos":"neg"],["Custo médio",brl(m.custo_frete_medio)],
+  ["Frete cobrado médio",brl(m.frete_cobrado_medio)],["Margem por envio",brl(m.margem_media),Number(m.margem_media)<0?"neg":"pos"],
+  ["Subsídio total",brl(m.subsidio_total)],["Envios",m.n_envios==null?"-":m.n_envios]]
+ .forEach(function(p){var d=el("div",{"class":"kpi"});d.appendChild(el("div",{"class":"k"},p[0]));d.appendChild(el("div",{"class":"v "+(p[2]||"")},p[1]));g.appendChild(d)});
+ $("gper").textContent=m.periodo!=null?"Período: "+(typeof m.periodo==="object"?JSON.stringify(m.periodo):m.periodo):"";
+ var ps=r.propostas||[],ap=r.aprovadas||[],vi=r.violacoes||[];
+ $("gpsum").textContent=ps.length+" proposta(s); "+ap.length+" dentro do limite de mudanças; "+vi.length+" violação(ões) do gate.";
+ var EPS=["EV ε=0","EV ε=-0,05","EV ε=-0,17"];
+ table($("gpt"),["Prefixo","UF","Atual → recomendada","Δ custo (R$)","Δ pontual. (pts)","ΔEV/sessão"].concat(EPS).concat(["n","Status"]),
+  ps.map(function(p){var ev=p.ev_por_eps,evs=Array.isArray(ev)?ev:(ev&&typeof ev==="object"?Object.keys(ev).map(function(k){return ev[k]}):[]);
+   return [p.p3,p.uf,String(p.atual)+" → "+String(p.recomendada),{v:sgn(p.delta_custo,2),c:dcls(p.delta_custo)},
+    {v:sgn(p.delta_pontual==null?null:Number(p.delta_pontual)*100,1),c:dcls(p.delta_pontual,1)},{v:sgn(p.delta_ev_sessao,3),c:dcls(p.delta_ev_sessao,1)}]
+    .concat([0,1,2].map(function(i){return {v:sgn(evs[i],3),c:dcls(evs[i],1)}})).concat([p.n,"pendente de aprovação humana"])}));
+ bars(m.por_transportadora||[]);
+ table($("gpw"),["Prefixo","UF","n","Pontualidade"],(m.piores_prefixos||[]).map(function(p){return [p.p3,p.uf,p.n,pct(p.pontualidade)]}));
+ table($("gtr"),["Nó","ms","Resumo"],(r.trace||[]).map(function(t){return [t.no,num(t.ms,1),typeof t.resumo==="object"?JSON.stringify(t.resumo):t.resumo]}))}
+function bars(cs){var box=$("gbar");clear(box);if(!cs.length){box.appendChild(el("p",{"class":"mut"},"Sem dados."));return}
+ var W=520,rh=68,L=110,T=22,H=T+cs.length*rh+6,half=W-L-20,s=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Pontualidade e margem por transportadora"},null,1);
+ var mx=Math.max.apply(null,cs.map(function(c){return Math.abs(Number(c.margem_media)||0)}))||1;
+ s.appendChild(el("text",{x:4,y:12,"font-size":11,fill:"currentColor"},"Pontualidade (azul, 0-100%) e margem por envio (R$; negativa em vermelho)",1));
+ cs.forEach(function(c,i){var y=T+i*rh,pv=Math.max(0,Math.min(1,Number(c.pontualidade)||0)),mg=Number(c.margem_media)||0,w=Math.max(1,Math.abs(mg)/mx*half*.6);
+  s.appendChild(el("text",{x:L-6,y:y+34,"text-anchor":"end","font-size":12,fill:"currentColor"},c.carrier,1));
+  s.appendChild(el("rect",{x:L,y:y+4,width:Math.max(1,pv*half*.8),height:22,fill:"var(--ac)"},null,1));
+  s.appendChild(el("text",{x:L+pv*half*.8+4,y:y+20,"font-size":11,fill:"currentColor"},pct(pv),1));
+  s.appendChild(el("rect",{x:L,y:y+32,width:w,height:22,fill:mg<0?"var(--bad)":"var(--ok)"},null,1));
+  s.appendChild(el("text",{x:L+w+4,y:y+48,"font-size":11,fill:"currentColor"},brl(mg)+" (n="+c.n+")",1))});
+ box.appendChild(s)}
 })();
 </script>
 </body>

@@ -7,8 +7,9 @@ import sys, glob
 from pathlib import Path
 import pandas as pd
 
-BASE = Path(sys.argv[1] if len(sys.argv) > 1 else
-            glob.glob("base_csv_desafios/*/transportes")[0])
+_arg = Path(sys.argv[1]) if len(sys.argv) > 1 else None  # so vale se for a pasta de dados (evita 'tests' do pytest)
+BASE = _arg if _arg is not None and (_arg / "envios.csv").exists() else Path(
+    glob.glob(str(Path(__file__).resolve().parent.parent / "base_csv_desafios/*/transportes"))[0])
 
 DELIVERED = {  # (portal, valor normalizado) -> entregue
     ("EJ", "ENTREGUE"), ("CA", "objeto entregue ao destinatário"),

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -46,7 +47,34 @@ def validar(qs):
     return cep.replace("-", ""), meta
 
 
-def make_handler(router):
+class Indisponivel(Exception):
+    pass
+
+
+def _executor_padrao():
+    """Retorna executar() do grafo ou None se o modulo/dependencias nao existem."""
+    try:
+        from freight import graph  # type: ignore
+        return graph.executar
+    except Exception:
+        return None
+
+
+def make_handler(router, gestor_exec=None):
+    """gestor_exec: callable() -> dict do grafo (injetavel nos testes). None = import tolerante."""
+    estado = {"res": None}
+    lock = threading.Lock()
+
+    def gestor(refresh=False):
+        """Executa o grafo 1x e guarda em memoria. Levanta Indisponivel se indisponivel."""
+        with lock:
+            if estado["res"] is None or refresh:
+                ex = gestor_exec or _executor_padrao()
+                if ex is None:
+                    raise Indisponivel("Modulo do grafo (freight.graph) indisponivel neste ambiente.")
+                estado["res"] = ex()
+            return estado["res"]
+
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
@@ -78,7 +106,17 @@ def make_handler(router):
                     if not q or len(q) > 500:
                         return self._send(400, {"erro": "pergunta vazia ou longa demais (max 500)"})
                     return self._send(200, self._perguntar(q))
+                if u.path in ("/api/gestor", "/api/gestor/narrativa"):
+                    res = gestor(qs.get("refresh", ["0"])[0] == "1" and u.path == "/api/gestor")
+                    if u.path == "/api/gestor":
+                        return self._send(200, {k: v for k, v in res.items() if k != "narrativa"})
+                    n = res.get("narrativa") or {}
+                    cu = n.get("custo_usd")
+                    return self._send(200, {"texto": str(n.get("texto") or ""), "usou_llm": bool(n.get("usou_llm")),
+                                            "custo_usd": None if cu is None else float(cu)})
                 return self._send(404, {"erro": "nao encontrado"})
+            except Indisponivel as e:
+                return self._send(503, {"erro": str(e)})
             except ValueError as e:
                 return self._send(400, {"erro": str(e)})
             except Exception as e:  # noqa: BLE001

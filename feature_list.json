@@ -84,7 +84,8 @@
       "Gate de publicacao bloqueia violacao de politica",
       "Execucao sem LLM completa o fluxo"
     ],
-    "passes": false
+    "passes": true,
+    "evidence": "src/freight/graph.py (LangGraph: coletar>decidir>gate>ajustar>gate>analista), tests/test_graph.py (6) + execucao real 1,8 s: 12 trocas pendentes de aprovacao humana, sem LLM completa o fluxo; 61 passed (2026-11-07)"
   },
   {
     "category": "functional",
