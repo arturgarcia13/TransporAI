@@ -1,0 +1,6 @@
+﻿# zip duplicado dos CSVs
+*.zip
+
+# temporários
+*.tmp
+.claude/settings.local.json
