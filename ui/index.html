@@ -85,7 +85,8 @@ var NS="http://www.w3.org/2000/svg";
 function el(t,a,txt,ns){var e=ns?document.createElementNS(NS,t):document.createElement(t);
  for(var k in (a||{}))e.setAttribute(k,a[k]); if(txt!=null)e.textContent=String(txt); return e}
 function clear(n){while(n.firstChild)n.removeChild(n.firstChild)}
-function brl(v){return v==null?"-":"R$ "+Number(v).toFixed(2).replace(".",",")}
+function brl(v){return v==null?"-":"R$ "+Number(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function dtbr(x){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(x));return m?m[3]+"/"+m[2]+"/"+m[1]:String(x)}
 function pct(v){return v==null?"-":(Number(v)*100).toFixed(1).replace(".",",")+"%"}
 try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}
 $("tema").onclick=function(){var d=document.documentElement,
@@ -176,17 +177,17 @@ function grender(r){var m=r.metricas||{},g=$("gk");clear(g);
  var meta=m.meta,pt=m.pontualidade,ok=pt!=null&&meta!=null&&pt>=meta;
  [["Pontualidade vs meta",pct(pt)+" / "+pct(meta),ok?"pos":"neg"],["Custo médio",brl(m.custo_frete_medio)],
   ["Frete cobrado médio",brl(m.frete_cobrado_medio)],["Margem por envio",brl(m.margem_media),Number(m.margem_media)<0?"neg":"pos"],
-  ["Subsídio total",brl(m.subsidio_total)],["Envios",m.n_envios==null?"-":m.n_envios]]
+  ["Subsídio total",brl(m.subsidio_total)],["Envios",m.n_envios==null?"-":Number(m.n_envios).toLocaleString("pt-BR")]]
  .forEach(function(p){var d=el("div",{"class":"kpi"});d.appendChild(el("div",{"class":"k"},p[0]));d.appendChild(el("div",{"class":"v "+(p[2]||"")},p[1]));g.appendChild(d)});
- $("gper").textContent=m.periodo!=null?"Período: "+(typeof m.periodo==="object"?JSON.stringify(m.periodo):m.periodo):"";
+ var pe=m.periodo;$("gper").textContent=pe==null?"":(typeof pe==="object"?"Período: "+dtbr(pe.inicio)+" a "+dtbr(pe.fim)+(pe.janela_madura?" · pontualidade medida na janela madura "+dtbr(pe.janela_madura[0])+" a "+dtbr(pe.janela_madura[1]):""):"Período: "+pe);
  var ps=r.propostas||[],ap=r.aprovadas||[],vi=r.violacoes||[];
  $("gpsum").textContent=ps.length+" proposta(s); "+ap.length+" dentro do limite de mudanças; "+vi.length+" violação(ões) do gate.";
  var EPS=["EV ε=0","EV ε=-0,05","EV ε=-0,17"];
- table($("gpt"),["Prefixo","UF","Atual → recomendada","Δ custo (R$)","Δ pontual. (pts)","ΔEV/sessão"].concat(EPS).concat(["n","Status"]),
+ table($("gpt"),["Prefixo","UF","Atual → recomendada","Δ custo (R$)","Δ pontual. (pts)","ΔEV/sessão"].concat(EPS).concat(["Confiança","n","Status"]),
   ps.map(function(p){var ev=p.ev_por_eps,evs=Array.isArray(ev)?ev:(ev&&typeof ev==="object"?Object.keys(ev).map(function(k){return ev[k]}):[]);
    return [p.p3,p.uf,String(p.atual)+" → "+String(p.recomendada),{v:sgn(p.delta_custo,2),c:dcls(p.delta_custo)},
     {v:sgn(p.delta_pontual==null?null:Number(p.delta_pontual)*100,1),c:dcls(p.delta_pontual,1)},{v:sgn(p.delta_ev_sessao,3),c:dcls(p.delta_ev_sessao,1)}]
-    .concat([0,1,2].map(function(i){return {v:sgn(evs[i],3),c:dcls(evs[i],1)}})).concat([p.n,"pendente de aprovação humana"])}));
+    .concat([0,1,2].map(function(i){return {v:sgn(evs[i],3),c:dcls(evs[i],1)}})).concat([{v:String(p.confianca||"-"),c:p.confianca==="alta"?"pos":(p.confianca==="baixa"?"neg":"")},p.n,"pendente de aprovação humana"])}));
  bars(m.por_transportadora||[]);
  table($("gpw"),["Prefixo","UF","n","Pontualidade"],(m.piores_prefixos||[]).map(function(p){return [p.p3,p.uf,p.n,pct(p.pontualidade)]}));
  table($("gtr"),["Nó","ms","Resumo"],(r.trace||[]).map(function(t){return [t.no,num(t.ms,1),typeof t.resumo==="object"?JSON.stringify(t.resumo):t.resumo]}))}
