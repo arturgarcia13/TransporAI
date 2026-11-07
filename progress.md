@@ -4,8 +4,8 @@ Atualizado em 2026-11-07 (fim de sessão). Especificação em `intent.md` (v4.0;
 
 ## 0. Retomada rápida (ler primeiro)
 
-- **Onde estamos:** núcleo analítico testado com dado real. O motor d\* por CEP **perdeu** para a regra simples "prazo atual + 1 dia". A folga por prefixo também não vence de forma robusta. A única linha com chance de valor é **escolher a transportadora pelo custo e pelo cumprimento** (roteamento), mas o estimador contrafactual está descalibrado (~11 pts).
-- **Não commitado:** `scripts/passo7_robustez.py`, `scripts/passo8_valor.py`, este `progress.md`, `explicacao-smart-freight-router.md` (não rastreado; conferir o conteúdo antes de commitar). Sem receipt dos Passos 7/8.
+- **Onde estamos:** núcleo testado com dado real. Motor d\* por CEP perdeu para "atual + 1". **Roteamento tem valor:** a escolha real é a mais barata em só 26,7% dos envios; com estimador de pontualidade calibrado (±1 pt no total), "menor custo sem piorar" economiza R$ 0,7–1,1 (3,6–5,2%) nos 2 cortes, com pontualidade observada não pior (§4g). Narrativa: "mesma promessa, menos custo" + curva de preço do cumprimento.
+- **Não rastreado:** `explicacao-smart-freight-router.md` (conferir antes de commitar). Receipt: `receipts/2026-11-07-robustez-valor.md`.
 - **Próxima ação:** §7.
 
 ## 1. Contrato da tarefa atual (2026-11-07, fechamento de riscos do núcleo; frontend por último)
@@ -69,9 +69,16 @@ Atualizado em 2026-11-07 (fim de sessão). Especificação em `intent.md` (v4.0;
 - **Passo 8 B (roteamento, custo real das 5 cotações):** real: R$ 20,17 / 5,6 d úteis exibidos / cumprimento observado 0,89–0,895 / estimado 0,78–0,80. Política "menor custo com p ≥ 0,92": R$ 20,50–20,57 / 6,0 d / estimado 0,92 / concordância com o real 23–24%. **A política custa mais (+R$ 0,30), não menos. O estimador subestima o real em ~11 pts** (limite hipotético mapeado pela mediana de `prom_corr`, não pelo `prom_corr` de cada envio; viés de seleção nas células).
 - Achado firme: a promessa atual cumpre só 89% (meta 92%).
 
+### 4g. Calibração e valor (Passo 8 B revisado, 3 reparos usados)
+- Estimador antigo (T absoluto agregado) errava −10 a −13 pts até **dentro da amostra**; o "+R$ 0,30 para 92%" vinha dele e está **superado**. `EstimadorPontual` (P(T≤prom_corr) por carrier×p3→UF→carrier) calibra: total +0,9/−0,5 pts; por carrier até −6,6 (Correio Ágil, 25/09) e +4,7 (Rápido Sul).
+- Etapa 0: escolha real = mais barata em 26,7% dos envios; folga média R$ 1,84 (9,1%).
+- Economia sem piorar: R$ 0,73–1,07 (3,6–5,2%); B5 (pontualidade observada da carrier escolhida no teste): 0,901→0,926–0,928 e 0,894→0,897–0,904.
+- Bug pandas 3: `groupby([col])` dá chave em tupla; fallback por carrier nunca casava. Corrigido.
+- Limites: capacidade/cota e conversão não modelados; 2 cortes; B4 sem cobertura factível.
+
 ## 5. Riscos e perguntas abertas
 
-- **R7 (bloqueia o claim de valor):** estimador contrafactual descalibrado (~11 pts). Sem calibrar, nenhum ganho de roteamento pode ser afirmado.
+- R7 resolvido no total (§4g); resta calibração por carrier (±6 pts) e restrição de capacidade antes de afirmar economia em produção.
 - **Custo:** ainda não testado se há envios em que uma transportadora **mais barata** tem cumprimento estimado ≥ o da escolhida (economia sem piorar). É o teste que responde ao foco em custo.
 - R6: latência com demanda real (só sintética medida: 594 CEPs ≈ 2 s; 3.000 ≈ 22–27 s).
 - Validação curta: só 2 cortes de 7 dias; declarar.
@@ -96,5 +103,4 @@ Atualizado em 2026-11-07 (fim de sessão). Especificação em `intent.md` (v4.0;
 
 ## 7. Próxima ação imediata
 
-Passo 6.1 acima: patch em `scripts/passo8_valor.py` (calibração por transportadora + política "economia sem piorar" + curva custo × meta), rodar com
-`/c/Users/Notebook/AppData/Local/Programs/Python/Python312/python.exe -I scripts/passo8_valor.py < /dev/null` (Bash), registrar o resultado em §4f e decidir a narrativa de valor. Depois, fechar a unidade (§6.2) com commit. Sem aprovação pendente para isso.
+Normalizer por tabela fixa (`src/freight/normalizer.py`) + teste de injeção de prompt (§6.3). Antes, opcional: cobertura factível na curva B4 e restrição de capacidade no roteamento. Sem aprovação pendente; `LangGraph` exige confirmação para instalar.
