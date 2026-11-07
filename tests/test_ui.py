@@ -107,7 +107,7 @@ def test_gestor_cache_e_narrativa():
         assert calls["n"] == 2
         # aba existente continua funcionando e UI nao usa innerHTML
         s, b = _get(p, "/")
-        assert b"innerHTML" not in b and "Visão do gestor".encode() in b and b"Consulta CEP" in b
+        assert b"innerHTML" not in b and "Visão do gerente".encode() in b and b"Consulta CEP" in b
         assert "não é identificável".encode() in b
         assert _get(p, "/api/recomendar?cep=01310100&meta=0.9")[0] == 200
     finally:
@@ -132,5 +132,97 @@ def test_gestor_falha_interna_500():
     srv = _run_g(boom)
     try:
         assert _get(srv.server_address[1], "/api/gestor")[0] == 500
+    finally:
+        srv.shutdown()
+
+
+class FakeStore:
+    def __init__(self):
+        self.st = {}
+        self.chamadas = []
+
+    def registrar(self, p3, acao, gerente, motivo=""):
+        self.chamadas.append((p3, acao, gerente, motivo))
+        self.st[p3] = dict(status="aprovada" if acao == "aprovar" else "recusada", gerente=gerente, motivo=motivo)
+        return dict(p3=p3, **self.st[p3])
+
+    def estado(self):
+        return dict(self.st)
+
+    def escolha_por_cep(self, cep, decisoes):
+        p3 = cep[:3]
+        d = [x for x in decisoes if x["p3"] == p3 and x["acao"] == "aceitar"]
+        if not d:
+            return dict(padrao="A", sistema=None, status="sem_proposta", p3=p3)
+        return dict(padrao="A", sistema=d[0]["transportadora"],
+                    status=self.st.get(p3, {}).get("status", "pendente_gerente"), p3=p3, motivo="m<b>")
+
+
+def _fake_v2():
+    def ex():
+        return dict(candidatas=[], conflitos={}, violacoes=[], impacto=dict(empresa={}, cliente={}, por_prefixo=[]),
+                    decisoes=[dict(p3="013", acao="aceitar", transportadora="B", prioridade=1, justificativa="j", origem="regra")],
+                    narrativa=dict(texto="t", usou_llm=False, custo_usd=None), trace=[])
+    return ex
+
+
+def _post(port, path, corpo):
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    c.request("POST", path, body=json.dumps(corpo), headers={"Content-Type": "application/json"})
+    r = c.getresponse()
+    body = r.read()
+    c.close()
+    return r.status, body
+
+
+def test_aprovar_e_cep():
+    store = FakeStore()
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(FakeRouter(), gestor_exec=_fake_v2(), aprovacao_store=store))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        p = srv.server_address[1]
+        s, b = _get(p, "/api/cep?cep=01310100&meta=0.9")
+        j = json.loads(b)
+        assert s == 200 and j["status"] == "pendente_gerente" and j["sistema"] == "B" and j["recomendacao"]["cep"] == "01310100"
+        assert json.loads(_get(p, "/api/cep?cep=99999999&meta=0.9")[1])["status"] == "sem_proposta"
+        assert _get(p, "/api/cep?cep=12&meta=0.9")[0] == 400
+        # validacao
+        assert _post(p, "/api/aprovar", {"p3": "013", "acao": "aprovar"})[0] == 400
+        assert _post(p, "/api/aprovar", {"p3": "013", "acao": "aprovar", "gerente": "  "})[0] == 400
+        for nome in ("sistema", "LLM", "Claude", "ia"):
+            assert _post(p, "/api/aprovar", {"p3": "013", "acao": "aprovar", "gerente": nome})[0] == 400
+        assert _post(p, "/api/aprovar", {"p3": "013", "acao": "x", "gerente": "Ana"})[0] == 400
+        assert _post(p, "/api/aprovar", {"p3": "1", "acao": "aprovar", "gerente": "Ana"})[0] == 400
+        assert store.chamadas == []
+        # nao pendente (sem decisao aceita para o prefixo)
+        assert _post(p, "/api/aprovar", {"p3": "999", "acao": "aprovar", "gerente": "Ana"})[0] == 409
+        s, b = _post(p, "/api/aprovar", {"p3": "013", "acao": "aprovar", "gerente": "Ana Souza", "motivo": "ok"})
+        assert s == 200 and store.chamadas == [("013", "aprovar", "Ana Souza", "ok")]
+        assert _post(p, "/api/aprovar", {"p3": "013", "acao": "recusar", "gerente": "Ana"})[0] == 409
+        assert json.loads(_get(p, "/api/gestor")[1])["estado_aprovacao"]["013"]["status"] == "aprovada"
+        assert json.loads(_get(p, "/api/cep?cep=01310100&meta=0.9")[1])["status"] == "aprovada"
+        assert _post(p, "/nada", {})[0] == 404
+    finally:
+        srv.shutdown()
+
+
+def test_aprovacao_indisponivel_503(monkeypatch):
+    monkeypatch.setattr(server, "_aprovacao_padrao", lambda: None)
+    srv = _run_g(_fake_v2())
+    try:
+        p = srv.server_address[1]
+        assert _post(p, "/api/aprovar", {"p3": "013", "acao": "aprovar", "gerente": "Ana"})[0] == 503
+        assert _get(p, "/api/cep?cep=01310100&meta=0.9")[0] == 503
+        assert _get(p, "/api/gestor")[0] == 200
+    finally:
+        srv.shutdown()
+
+
+def test_ui_gerente_sem_innerhtml():
+    srv = _run_g(_fake_v2())
+    try:
+        b = _get(srv.server_address[1], "/")[1]
+        assert b"innerHTML" not in b and b"Aprovar" in b and b"Recusar" in b and "Padrão: ".encode() in b
+        assert "Visão do gestor".encode() not in b
     finally:
         srv.shutdown()

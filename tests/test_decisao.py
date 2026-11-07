@@ -36,3 +36,20 @@ def test_n_min_e_sem_ganho():
 
 def test_meta_param():
     assert propor_exibicao(_router(ROWS), Params(meta=0.99), entradas=_ent()).empty
+
+
+def test_candidatas_k_e_colunas():
+    rows = [("010", "SP", "A", 20.0, 5, 0.95, 50), ("010", "SP", "B", 12.0, 5, 0.95, 50),
+            ("010", "SP", "C", 14.0, 4, 0.95, 40), ("010", "SP", "D", 13.0, 5, 0.95, 9),  # D: n < 10
+            ("020", "SP", "A", 20.0, 5, 0.95, 50), ("020", "SP", "B", 10.0, 5, 0.80, 50)]
+    from freight.decisao import candidatas
+    df = candidatas(_router(rows), entradas=_ent())
+    assert list(df.p3) == ["010", "010"] and list(df.carrier) == ["B", "C"]
+    r = df.iloc[0]
+    assert r.custo_atual == 20.0 and r.custo_novo == 12.0 and r.delta_custo == -8.0 and r.prazo_atual == 5
+    assert abs(r.envios_semana - (50 + 50 + 40 + 9) / (30 / 7)) < 0.01
+    assert len(candidatas(_router(rows), k=1, entradas=_ent())) == 1
+
+
+def test_n_min_default_10():
+    assert Params().n_min == 10

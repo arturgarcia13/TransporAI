@@ -101,10 +101,9 @@ Atualizado em 2026-11-07 (fim de sessão). Especificação em `intent.md` (v4.0;
 
 **Ordem de corte se o tempo apertar:** Normalizer vira mapeamento fixo → Sentinela vira função → Governador mantém LLM só para propor e explicar. O grafo de 3 nós permanece.
 
-## 7. Próxima ação imediata (atualizado, pivô para o gestor)
+## 7. Próxima ação imediata (copiloto do gerente, 2026-11-07)
 
-- **Produto (2026-11-07, pedido do usuário):** público = empresa que contrata transportadoras; decisão = **qual transportadora exibir** por prefixo-3 (lucro esperado por sessão) + LLM que apresenta métricas ao gestor; tudo em grafo. Contrato: `intent_gestor.md`.
-- **Pronto:** `decisao.py`, `metricas.py`, `analista.py` (LLM real validado, guardrail de números), `graph.py` (LangGraph, 6 nós, gate em código), UI com aba "Visão do gestor" (5 testes). 61 testes verdes.
-- **Achados:** margem −R$ 9,14/envio (subsídio R$ 361.926); pontualidade 88,5% vs meta 92%; 12 trocas propostas, ganho ~R$ 0,9–2,1/sessão cada, **8 de 12 com confiança baixa (n<10)**; efeito do prazo na conversão não identificável (declarado).
-- **Corrigido:** fórmula C_atraso do contrato (dava R$ 1.250/atraso) → total indenizado / nº de atrasados; `passo1_entregas.BASE` ignorava pasta inválida de `argv[1]` (teste dependia da ordem).
-- **Falta:** (1) olhar a aba do gestor no navegador (extensão do Chrome desconectou); (2) decidir `n_min` (5 hoje; 10 reduz risco); (3) receipt desta unidade; (4) rotacionar o token do AI Proxy.
+- **Produto:** copiloto do GERENTE de logística. LLM = analista/planejador (propõe, prioriza, resolve conflitos); só o gerente humano aprova (politicas.csv l.6, 11-12, 29, 54). Contrato v2 em `intent_gestor.md`; receipt `2026-11-07-copiloto-gerente.md`.
+- **Pronto:** 91 testes; grafo v2 real com LLM (38,5 s); UI verificada no Chrome (aprovação, vetos 400/409, padrão vs sistema por CEP).
+- **Números do pitch (estimados, não experimento):** 9 trocas pendentes, −R$ 1,79/envio, R$ 589/semana, pontualidade +2,9 pts; **prazo exibido sobe 4,7→5,4 d**; backtest n_min=10 quase sem trocas (0 e 1 prefixo) → validação fraca; declarar.
+- **Falta:** (1) reverificar cartões (impacto por prefixo) e justificativas após o ajuste de prompt; (2) decidir se baixa n_min para 5 no backtest do pitch (com IC cruzando 0); (3) rotacionar o token do AI Proxy; (4) push/merge só com aprovação humana.

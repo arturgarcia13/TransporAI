@@ -96,5 +96,16 @@
       "Ranking lista os piores CEPs"
     ],
     "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Copiloto do gerente: LLM-analista propoe/prioriza trocas de transportadora padrao, gate em codigo veta violacoes e SO o gerente humano aprova",
+    "steps": [
+      "Grafo gera propostas pendente_gerente",
+      "Aprovar exige nome humano; 'sistema'/'llm' => 400; reaprovar => 409",
+      "Consulta por CEP mostra padrao vs sistema e status"
+    ],
+    "passes": true,
+    "evidence": "91 passed; grafo real 38,5 s; navegador: aprovacao de 040 por gerente-teste, /api/cep 04010-100 aprovada (2026-11-07)"
   }
 ]

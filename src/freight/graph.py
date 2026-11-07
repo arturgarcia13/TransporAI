@@ -1,10 +1,12 @@
-"""Grafo LangGraph da visao do gestor: coletar -> decidir -> gate -> [ajustar -> gate] x<=2 -> analista -> END.
+"""Grafo LangGraph v2 (copiloto do gerente):
+coletar -> candidatas -> conflitos -> decisor -> gate -> impacto -> narrativa -> END.
 
     executar(llm=None, params=None, nos=None) -> dict
-        metricas, propostas, violacoes, aprovadas, narrativa, trace, voltas
+        metricas, candidatas, conflitos, decisoes, violacoes, impacto, narrativa, trace
 `nos` injeta funcoes falsas por no (nome -> fn(state: dict) -> dict de atualizacoes) para testes.
-O gate e codigo puro: nenhum numero nem aprovacao vem do LLM; texto livre das propostas e ignorado.
-Aprovadas ficam 'pendente_aprovacao_humana': o sistema propoe, so um humano aprova.
+O gate e codigo puro: o LLM so escolhe entre candidatas; texto livre e ignorado. Toda decisao aceita sai
+status='pendente_gerente' e aprovador=None: o sistema nunca aprova (mudar a transportadora padrao exige o gerente).
+Modulos de outros agentes (decisao.candidatas, conflitos, analista_decisor, impacto) sao importados dentro dos nos.
 """
 from __future__ import annotations
 
@@ -14,9 +16,10 @@ from typing import Any, Callable, TypedDict
 
 from langgraph.graph import END, StateGraph
 
-MAX_VOLTAS = 2
-N_POS_TROCA = 30  # abaixo disso a meta por prefixo nao e verificavel no pos-troca
-STATUS_PENDENTE = "pendente_aprovacao_humana"
+STATUS_PENDENTE = "pendente_gerente"
+LIMITE_SHARE = 0.4      # por transportadora (conflitos.vetar_concentracao)
+TETO_UF = 0.4           # fracao maxima de envios_semana da UF que pode ser redirecionada
+NOS = ("coletar", "candidatas", "conflitos", "decisor", "gate", "impacto", "narrativa")
 
 
 class Estado(TypedDict, total=False):
@@ -24,15 +27,16 @@ class Estado(TypedDict, total=False):
     params: Any
     router: Any
     metricas: dict
-    propostas: list
+    candidatas: list
+    conflitos: dict
+    decisoes_brutas: list
+    decisoes: list
     violacoes: list
-    aprovadas: list
+    impacto: dict
     narrativa: dict
     trace: list
-    voltas: int
 
 
-# ----------------------------------------------------------------- gate (puro)
 def _p(params: Any, nome: str, padrao: Any) -> Any:
     if params is None:
         return padrao
@@ -49,86 +53,131 @@ def _num(x: Any) -> float | None:
     return None if math.isnan(v) else v
 
 
-def _como_lista(propostas: Any) -> list[dict]:
-    if propostas is None:
+def _como_lista(x: Any) -> list[dict]:
+    if x is None:
         return []
-    if hasattr(propostas, "to_dict"):
-        propostas = propostas.to_dict("records")
-    return [dict(p) for p in propostas]
+    if hasattr(x, "to_dict"):
+        x = x.to_dict("records")
+    return [dict(p) for p in x]
 
 
-def _p_pos_troca(router_info: Any, p3: Any, carrier: Any) -> tuple[float | None, float | None]:
-    """(p_pontual, n) da transportadora recomendada no prefixo, a partir de Router.tabela (ou None)."""
-    if router_info is None:
-        return None, None
-    t = getattr(router_info, "tabela", router_info)
-    if isinstance(t, dict):
-        v = t.get((p3, carrier))
-        return (_num(v.get("p_pontual")), _num(v.get("n"))) if v else (None, None)
-    sub = t[(t.p3 == p3) & (t.carrier == carrier)]
-    if sub.empty:
-        return None, None
-    return _num(sub.iloc[0]["p_pontual"]), _num(sub.iloc[0]["n"])
-
-
-def gate(propostas: Any, params: Any = None, router_info: Any = None) -> tuple[list[dict], list[dict]]:
-    """Valida propostas. Retorna (aprovadas, violacoes). Le so campos numericos/identificadores;
-    `motivo` e qualquer texto livre sao ignorados. aprovadas <= max_mudancas, por delta_ev desc,
-    todas com status 'pendente_aprovacao_humana' (nunca 'aprovada')."""
-    meta = _p(params, "meta", 0.92)
-    n_min = _p(params, "n_min", 5)
-    max_mud = _p(params, "max_mudancas", 12)
+def _vetar_local(decisoes: list[dict], limite_share: float) -> tuple[list[dict], list[dict]]:
+    """Reserva usada so se conflitos.vetar_concentracao nao existir: corta as de menor delta_ev."""
+    mant = sorted(decisoes, key=lambda d: d["delta_ev_sessao"], reverse=True)
     viol: list[dict] = []
+    while mant:
+        cont: dict = {}
+        for d in mant:
+            cont[d["transportadora"]] = cont.get(d["transportadora"], 0) + 1
+        c = max(cont, key=cont.get)
+        if cont[c] / len(mant) <= limite_share:
+            break
+        pior = [d for d in mant if d["transportadora"] == c][-1]
+        mant.remove(pior)
+        viol.append({"p3": pior["p3"], "regra": "concentracao", "detalhe": f"{c} excede {limite_share:.0%} das trocas"})
+    return mant, viol
+
+
+def _vetar_padrao(decisoes: list[dict], limite_share: float) -> tuple[list[dict], list[dict]]:
+    try:
+        from freight.conflitos import vetar_concentracao  # preguicoso
+    except ImportError:
+        return _vetar_local(decisoes, limite_share)
+    out, viol = vetar_concentracao(decisoes, limite_share=limite_share)
+    return list(out), [dict(v) for v in viol]
+
+
+# ----------------------------------------------------------------- gate (puro)
+def gate(decisoes: Any, candidatas: Any, params: Any = None, vetar: Callable | None = None) -> tuple[list[dict], list[dict]]:
+    """Valida decisoes do decisor contra as candidatas. Retorna (decisoes_finais, violacoes).
+    Regras: acao aceitar; p3 e transportadora devem estar nas candidatas; meta; n_min; delta_ev>0;
+    1 por prefixo; max_mudancas; concentracao por transportadora; teto por UF. Texto livre ignorado.
+    Teto por UF: denominador = params.envios_uf[uf] se informado, senao soma de envios_semana das candidatas da UF."""
+    meta = _p(params, "meta", 0.92)
+    n_min = _p(params, "n_min", 10)
+    max_mud = _p(params, "max_mudancas", 12)
+    vetar = vetar or _vetar_padrao
+    cl = _como_lista(candidatas)
+    cands = {(str(c.get("p3")), c.get("carrier")): c for c in cl}
+    viol: list[dict] = []
+
+    def v(p3: Any, regra: str, detalhe: str) -> None:
+        viol.append({"p3": p3, "regra": regra, "detalhe": detalhe})
+
+    # 1) validade individual (campos numericos vem das candidatas, nunca da decisao)
     validas: list[dict] = []
+    for d in _como_lista(decisoes):
+        p3 = str(d.get("p3"))
+        if d.get("acao") != "aceitar":
+            continue
+        c = cands.get((p3, d.get("transportadora")))
+        if c is None:
+            v(p3, "fora_das_candidatas", f"{d.get('transportadora')!r} nao e candidata do prefixo {p3}")
+            continue
+        pn, n, ev = _num(c.get("p_pontual_novo")), _num(c.get("n")), _num(c.get("delta_ev_sessao"))
+        if pn is None or pn < meta:
+            v(p3, "meta_prefixo", f"p_pontual_novo={c.get('p_pontual_novo')} < meta {meta:.2f}")
+        elif n is None or n < n_min:
+            v(p3, "n_min", f"n={c.get('n')} < {n_min}")
+        elif ev is None or ev <= 0:
+            v(p3, "delta_ev", f"delta_ev={c.get('delta_ev_sessao')} nao positivo")
+        elif c.get("atual") == c.get("carrier"):
+            v(p3, "sem_mudanca", "transportadora igual a atual")
+        else:
+            pr = _num(d.get("prioridade"))
+            validas.append({**c, "p3": p3, "recomendada": c["carrier"], "transportadora": c["carrier"],
+                            "prioridade": d.get("prioridade", 0), "justificativa": str(d.get("justificativa", ""))[:300],
+                            "origem": d.get("origem", "regra"), "delta_ev_sessao": ev,
+                            "_ord": pr if pr is not None else 1e9})
 
-    def v(p: dict, regra: str, detalhe: str) -> None:
-        viol.append({"p3": p.get("p3"), "regra": regra, "detalhe": detalhe})
+    # 2) 1 por prefixo (menor prioridade numerica, depois maior delta_ev)
+    por_p3: dict[str, dict] = {}
+    for d in sorted(validas, key=lambda x: (x["_ord"], -x["delta_ev_sessao"])):
+        if d["p3"] in por_p3:
+            v(d["p3"], "um_por_prefixo", f"ja ha aceita {por_p3[d['p3']]['transportadora']!r} para o prefixo")
+        else:
+            por_p3[d["p3"]] = d
+    lista = sorted(por_p3.values(), key=lambda x: x["delta_ev_sessao"], reverse=True)
 
-    for p in _como_lista(propostas):
-        ok = True
-        prop = p.get("proponente", "sistema")
-        aprov = p.get("aprovador")
-        if aprov is not None and (aprov == prop or str(aprov).lower() == "sistema"):
-            v(p, "proponente_eh_aprovador", f"aprovador={aprov!r} nao pode aprovar a propria proposta")
-            ok = False
-        if p.get("atual") == p.get("recomendada"):
-            v(p, "sem_mudanca", "recomendada igual a atual")
-            ok = False
-        n = _num(p.get("n"))
-        if n is None or n < n_min:
-            v(p, "n_min", f"n={p.get('n')} < {n_min}")
-            ok = False
-        pp, n_rt = _p_pos_troca(router_info, p.get("p3"), p.get("recomendada"))
-        if router_info is not None:
-            if pp is None:
-                v(p, "sem_estimativa_pos_troca", "recomendada ausente da tabela do router")
-                ok = False
-            elif n_rt is not None and n_rt >= N_POS_TROCA and pp < meta:
-                v(p, "meta_prefixo", f"p_pontual pos-troca {pp:.3f} < meta {meta:.2f} (n={n_rt:.0f})")
-                ok = False
-            elif pp < meta:  # n baixo: nao reprova por amostra pequena, mas a proposta so nasce com p>=meta
-                v(p, "meta_prefixo", f"p_pontual pos-troca {pp:.3f} < meta {meta:.2f} (n={n_rt})")
-                ok = False
-        d = _num(p.get("delta_ev_sessao", p.get("delta_ev")))
-        if d is None or d <= 0:
-            v(p, "delta_ev", f"delta_ev={p.get('delta_ev_sessao', p.get('delta_ev'))} nao positivo")
-            ok = False
-        if ok:
-            p["_ev"] = d
-            validas.append(p)
+    # 3) max_mudancas
+    for d in lista[max_mud:]:
+        v(d["p3"], "max_mudancas", f"excede o limite de {max_mud} mudancas (menor delta_ev)")
+    lista = lista[:max_mud]
 
-    validas.sort(key=lambda p: p["_ev"], reverse=True)
-    for p in validas[max_mud:]:
-        v(p, "max_mudancas", f"excede o limite de {max_mud} mudancas (menor delta_ev)")
-    aprovadas = []
-    for p in validas[:max_mud]:
-        q = {k: x for k, x in p.items() if k != "_ev"}
-        q["proponente"] = prop_ = q.get("proponente", "sistema")
-        q["aprovador"] = None
+    # 4) concentracao por transportadora
+    lista, vc = vetar(lista, LIMITE_SHARE)
+    viol += [dict(x) for x in vc]
+
+    # 5) teto de desvio por UF
+    envios_uf = _p(params, "envios_uf", None)
+    if not envios_uf:
+        envios_uf, vistos = {}, set()
+        for c in cl:
+            if _num(c.get("envios_uf_semana")):  # volume real da UF informado pelo no de candidatas
+                envios_uf[c.get("uf")] = _num(c.get("envios_uf_semana"))
+            elif c.get("p3") not in vistos:
+                vistos.add(c.get("p3"))
+                envios_uf[c.get("uf")] = envios_uf.get(c.get("uf"), 0) + (_num(c.get("envios_semana")) or 0)
+    final: list[dict] = []
+    gasto: dict = {}
+    for d in sorted(lista, key=lambda x: x["delta_ev_sessao"], reverse=True):
+        env = _num(d.get("envios_semana")) or 0
+        teto = TETO_UF * (_num(envios_uf.get(d.get("uf"))) or 0)
+        if gasto.get(d.get("uf"), 0) + env > teto:
+            v(d["p3"], "teto_uf", f"desvio em {d.get('uf')} passaria de {TETO_UF:.0%} dos envios_semana")
+            continue
+        gasto[d.get("uf")] = gasto.get(d.get("uf"), 0) + env
+        final.append(d)
+
+    saida = []
+    for d in final:
+        q = {k: x for k, x in d.items() if k != "_ord"}
+        q["acao"] = "aceitar"
         q["status"] = STATUS_PENDENTE
-        assert prop_ != q["aprovador"]
-        aprovadas.append(q)
-    return aprovadas, viol
+        q["aprovador"] = None
+        q.setdefault("proponente", "sistema")
+        saida.append(q)
+    return saida, viol
 
 
 # ----------------------------------------------------------------------- nos
@@ -139,79 +188,97 @@ def _coletar(s: dict) -> dict:
     return {"metricas": carregar_metricas(), "router": carregar_router()}
 
 
-def _decidir(s: dict) -> dict:
-    from freight.decisao import propor_exibicao
+def _candidatas(s: dict) -> dict:
+    from freight.decisao import candidatas
 
-    df = propor_exibicao(s["router"], s.get("params"))
-    return {"propostas": _como_lista(df)}
+    lista = _como_lista(candidatas(s["router"], s.get("params")))
+    # volume semanal REAL da UF (todas as transportadoras e prefixos): denominador do teto de 40% do gate
+    try:
+        from freight.decisao import JANELA_DIAS
+        tab = s["router"].tabela
+        uf_sem = (tab.groupby("uf").n.sum() / (JANELA_DIAS / 7)).to_dict()
+        for c in lista:
+            c["envios_uf_semana"] = float(uf_sem.get(c.get("uf"), 0.0))
+    except Exception:  # sem router real (testes com nos falsos): o gate usa a reserva
+        pass
+    return {"candidatas": lista}
+
+
+def _conflitos(s: dict) -> dict:
+    from freight import conflitos
+
+    return {"conflitos": conflitos.detectar(s.get("candidatas") or [], s.get("params"))}
+
+
+def _decisor(s: dict) -> dict:
+    from freight import analista_decisor
+
+    return {"decisoes_brutas": list(analista_decisor.decidir(
+        s.get("candidatas") or [], s.get("conflitos") or {}, llm=s.get("llm"), params=s.get("params")) or [])}
 
 
 def _gate(s: dict) -> dict:
-    aprov, viol = gate(s.get("propostas"), s.get("params"), s.get("router"))
-    return {"aprovadas": aprov, "violacoes": viol}
+    d, viol = gate(s.get("decisoes_brutas"), s.get("candidatas"), s.get("params"))
+    return {"decisoes": d, "violacoes": viol}
 
 
-def _ajustar(s: dict) -> dict:
-    """Remove das propostas as que tem violacao (excedentes e invalidas); o gate reavalia."""
-    ruins = {x["p3"] for x in s.get("violacoes", [])}
-    return {"propostas": [p for p in s.get("propostas", []) if p.get("p3") not in ruins]}
+def _impacto(s: dict) -> dict:
+    from freight import impacto
+
+    return {"impacto": impacto.impacto(s.get("decisoes") or [])}
 
 
-def _analista(s: dict) -> dict:
+def _narrativa(s: dict) -> dict:
     from freight.analista import narrar
 
-    return {"narrativa": narrar(s.get("metricas"), s.get("propostas"), s.get("aprovadas"), llm=s.get("llm"))}
+    return {"narrativa": narrar(s.get("metricas"), s.get("candidatas"), s.get("decisoes"), llm=s.get("llm"))}
 
 
-_PADRAO = {"coletar": _coletar, "decidir": _decidir, "gate": _gate, "ajustar": _ajustar, "analista": _analista}
+_PADRAO = {"coletar": _coletar, "candidatas": _candidatas, "conflitos": _conflitos, "decisor": _decisor,
+           "gate": _gate, "impacto": _impacto, "narrativa": _narrativa}
 
 
 def _resumo(no: str, s: dict) -> str:
     if no == "coletar":
         return f"metricas={'sim' if s.get('metricas') is not None else 'nao'} router={'sim' if s.get('router') is not None else 'nao'}"
-    if no == "decidir":
-        return f"{len(s.get('propostas') or [])} propostas"
+    if no == "candidatas":
+        return f"{len(s.get('candidatas') or [])} candidatas"
+    if no == "conflitos":
+        return f"{len((s.get('conflitos') or {}).get('mesmo_prefixo') or {})} prefixos com 2+ candidatas"
+    if no == "decisor":
+        return f"{len(s.get('decisoes_brutas') or [])} decisoes do decisor"
     if no == "gate":
-        return f"{len(s.get('aprovadas') or [])} aprovadas (pendentes), {len(s.get('violacoes') or [])} violacoes"
-    if no == "ajustar":
-        return f"{len(s.get('propostas') or [])} propostas restantes (volta {s.get('voltas', 0)})"
-    n = (s.get("narrativa") or {})
-    return f"usou_llm={n.get('usou_llm')}"
+        return f"{len(s.get('decisoes') or [])} pendentes_gerente, {len(s.get('violacoes') or [])} violacoes"
+    if no == "impacto":
+        return f"impacto={'sim' if s.get('impacto') else 'nao'}"
+    return f"usou_llm={(s.get('narrativa') or {}).get('usou_llm')}"
 
 
 def _envolver(no: str, fn: Callable[[dict], dict]) -> Callable[[dict], dict]:
     def run(s: dict) -> dict:
         t0 = time.perf_counter()
         upd = dict(fn(s) or {})
-        merged = {**s, **upd}
-        if no == "ajustar":
-            merged["voltas"] = upd["voltas"] = s.get("voltas", 0) + 1
         ms = round((time.perf_counter() - t0) * 1000, 2)
-        upd["trace"] = list(s.get("trace") or []) + [{"no": no, "ms": ms, "resumo": _resumo(no, merged)}]
+        upd["trace"] = list(s.get("trace") or []) + [{"no": no, "ms": ms, "resumo": _resumo(no, {**s, **upd})}]
         return upd
     return run
-
-
-def _rota(s: dict) -> str:
-    return "ajustar" if s.get("violacoes") and s.get("voltas", 0) < MAX_VOLTAS else "analista"
 
 
 def construir(nos: dict | None = None):
     fns = {**_PADRAO, **(nos or {})}
     g = StateGraph(Estado)
-    for nome in _PADRAO:
+    for nome in NOS:
         g.add_node(nome, _envolver(nome, fns[nome]))
-    g.set_entry_point("coletar")
-    g.add_edge("coletar", "decidir")
-    g.add_edge("decidir", "gate")
-    g.add_conditional_edges("gate", _rota, {"ajustar": "ajustar", "analista": "analista"})
-    g.add_edge("ajustar", "gate")
-    g.add_edge("analista", END)
+    g.set_entry_point(NOS[0])
+    for a, b in zip(NOS, NOS[1:]):
+        g.add_edge(a, b)
+    g.add_edge(NOS[-1], END)
     return g.compile()
 
 
 def executar(llm=None, params=None, nos=None) -> dict:
     final = construir(nos).invoke(
-        {"llm": llm, "params": params, "propostas": [], "violacoes": [], "aprovadas": [], "trace": [], "voltas": 0},
+        {"llm": llm, "params": params, "candidatas": [], "decisoes": [], "violacoes": [], "trace": []},
         {"recursion_limit": 25})
-    return {k: final.get(k) for k in ("metricas", "propostas", "violacoes", "aprovadas", "narrativa", "trace", "voltas")}
+    return {k: final.get(k) for k in ("metricas", "candidatas", "conflitos", "decisoes", "violacoes",
+                                       "impacto", "narrativa", "trace")}

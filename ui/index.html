@@ -33,6 +33,14 @@ svg{width:100%;height:auto;max-height:300px}
 #warn{margin-top:8px;padding:8px;border-left:4px solid var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
 .tabs{display:flex;gap:6px;margin-top:8px}.tabs button[aria-selected=true]{background:var(--ac);color:#fff;border-color:var(--ac)}
 .kpi{border:1px solid var(--bd);border-radius:8px;padding:8px;background:var(--bg)}.kpi .v{font-size:1.25rem;font-weight:700}
+.pcard{border:1px solid var(--bd);border-radius:8px;padding:10px;margin-top:10px;background:var(--bg)}
+.pcard h3{font-size:.98rem;margin:0 0 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.st{font-weight:600}.st.pendente_gerente{color:var(--warn)}.st.aprovada{color:var(--ok)}.st.recusada{color:var(--bad)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:8px}
+.cols>div{border:1px solid var(--bd);border-radius:6px;padding:6px 8px;background:var(--card)}
+.cols h4{margin:0 0 4px;font-size:.85rem;color:var(--mut)}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:8px}.acoes input{width:180px}
+button:disabled{opacity:.5;cursor:not-allowed}
 .neg{color:var(--bad)}.pos{color:var(--ok)}
 #gaviso{margin-top:12px;padding:8px;border-left:4px solid var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent);font-size:.9rem}
 </style>
@@ -40,7 +48,7 @@ svg{width:100%;height:auto;max-height:300px}
 <body>
 <main>
 <header><h1>Smart Freight Router</h1><button id="tema" type="button" aria-label="Alternar tema">Tema</button></header>
-<div class="tabs" role="tablist"><button type="button" role="tab" id="tb-cep" aria-selected="true">Consulta CEP</button><button type="button" role="tab" id="tb-gestor" aria-selected="false">Visão do gestor</button></div>
+<div class="tabs" role="tablist"><button type="button" role="tab" id="tb-cep" aria-selected="true">Consulta CEP</button><button type="button" role="tab" id="tb-gestor" aria-selected="false">Visão do gerente</button></div>
 <div id="v-cep">
 <form id="f" class="card row" autocomplete="off">
  <div style="flex:1 1 160px"><label for="cep">CEP de destino</label>
@@ -56,6 +64,7 @@ svg{width:100%;height:auto;max-height:300px}
   <div id="warn" hidden></div>
   <div class="grid" id="rk"></div>
   <p class="mut" id="rfonte"></p></div>
+ <div class="card" id="cepx" hidden><h2>Padrão vs sistema</h2><p id="cepl" class="big" style="font-size:1.1rem"></p><p id="cepm" class="mut"></p></div>
  <div class="card"><h2>Explicacao</h2><p id="exp" class="mut">Gerando explicacao...</p></div>
  <div class="card"><h2>Alternativas (ordenadas por custo)</h2><div class="wrap"><table id="tb"></table></div></div>
  <div class="card"><h2>Custo x pontualidade</h2><div id="gr"></div><p class="mut">Linha tracejada: meta. Ponto destacado: recomendada.</p></div>
@@ -68,11 +77,13 @@ svg{width:100%;height:auto;max-height:300px}
 </form>
 </div>
 <div id="v-gestor" hidden>
- <div id="gaviso" role="note"><b>Aviso:</b> o efeito do prazo exibido na conversão não é identificável nos dados (conversão plana de 3 a 9 dias). O ΔEV é mostrado em três hipóteses de sensibilidade; nenhuma proposta é aplicada sem aprovação humana.</div>
+ <div id="gaviso" role="note"><b>Aviso:</b> o efeito do prazo exibido na conversão não é identificável nos dados (conversão plana de 3 a 9 dias). Nenhuma troca de transportadora padrão vale sem aprovação de um gerente humano.</div>
  <div class="row" style="margin-top:8px"><button type="button" id="grf">Recalcular</button><span id="gmsg" class="err" role="alert"></span></div>
  <div class="card"><h2>Indicadores</h2><div class="grid" id="gk"></div><p class="mut" id="gper"></p></div>
  <div class="card"><h2>Narrativa</h2><p id="gnar" class="mut">Carregando narrativa...</p><span class="mut" id="gnarr"></span></div>
- <div class="card"><h2>Propostas por prefixo (pendentes de aprovação humana)</h2><p class="mut" id="gpsum"></p><div class="wrap"><table id="gpt"></table></div></div>
+ <div class="card"><h2>Impacto estimado (propostas aceitas)</h2><div class="cols"><div><h4>Empresa</h4><div class="grid" id="gie"></div></div><div><h4>Cliente</h4><div class="grid" id="gic"></div></div></div><p class="mut" id="gimp"></p></div>
+ <div class="card"><h2>Propostas por prefixo: padrão vs sistema</h2><p class="mut" id="gpsum"></p><div id="gpv"></div></div>
+ <div class="card" id="gleg" hidden><h2>Propostas (formato anterior)</h2><div class="wrap"><table id="gpt"></table></div></div>
  <div class="card"><h2>Por transportadora</h2><div id="gbar"></div></div>
  <div class="card"><h2>Piores prefixos (pontualidade, n≥30)</h2><div class="wrap"><table id="gpw"></table></div></div>
  <div class="card"><h2>Trace do grafo</h2><div class="wrap"><table id="gtr"></table></div></div>
@@ -85,9 +96,9 @@ var NS="http://www.w3.org/2000/svg";
 function el(t,a,txt,ns){var e=ns?document.createElementNS(NS,t):document.createElement(t);
  for(var k in (a||{}))e.setAttribute(k,a[k]); if(txt!=null)e.textContent=String(txt); return e}
 function clear(n){while(n.firstChild)n.removeChild(n.firstChild)}
-function brl(v){return v==null?"-":"R$ "+Number(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function brl(v){return v==null||isNaN(Number(v))?"-":"R$ "+Number(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function dtbr(x){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(x));return m?m[3]+"/"+m[2]+"/"+m[1]:String(x)}
-function pct(v){return v==null?"-":(Number(v)*100).toFixed(1).replace(".",",")+"%"}
+function pct(v){return v==null||isNaN(Number(v))?"-":(Number(v)*100).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%"}
 try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}
 $("tema").onclick=function(){var d=document.documentElement,
  cur=d.getAttribute("data-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"),
@@ -103,10 +114,20 @@ $("f").addEventListener("submit",function(ev){ev.preventDefault();
  $("msg").textContent="";
  get("/api/recomendar"+qs).then(function(r){if(my!==seq)return;render(r);
   $("exp").textContent="Gerando explicacao...";
+  cepx(qs,my);
   get("/api/explicar"+qs).then(function(x){if(my!==seq)return;
    $("exp").textContent=x.texto+(x.usou_llm?" (gerada por IA"+(x.custo_usd==null?", custo n/d":", custo US$ "+Number(x.custo_usd).toFixed(4))+")":" (gerada por regra)")})
   .catch(function(){if(my===seq)$("exp").textContent=r.motivo})
- }).catch(function(e){$("msg").textContent=e.message;$("res").hidden=true})});
+ }).catch(function(e){$("msg").textContent=e.message;$("res").hidden=true;$("cepx").hidden=true})});
+var STL={sem_proposta:"sem proposta",pendente_gerente:"pendente do gerente",aprovada:"aprovada",recusada:"recusada"};
+function cepx(qs,my){var c=$("cepx");c.hidden=false;$("cepl").textContent="Carregando...";$("cepm").textContent="";
+ get("/api/cep"+qs).then(function(j){if(my!==seq)return;
+  var st=STL[j.status]||String(j.status||"-");
+  $("cepl").textContent="Padrão: "+(j.padrao==null?"-":j.padrao)+" | Sistema: "+(j.sistema==null?"-":j.sistema)+" ("+st+")";
+  var m=j.motivo||j.justificativa||(j.recomendacao&&j.recomendacao.motivo)||"";
+  if(j.status==="pendente_gerente")m=(m?m+" ":"")+"A transportadora do sistema só vale após aprovação do gerente.";
+  $("cepm").textContent=m})
+ .catch(function(e){if(my===seq){$("cepl").textContent="Comparação padrão vs sistema indisponível.";$("cepm").textContent=e.message}})}
 function render(r){
  var rec=r.recomendada;$("res").hidden=false;
  $("rc").textContent=rec.carrier;
@@ -159,7 +180,7 @@ function show(w){var g=w==="gestor";$("v-cep").hidden=g;$("v-gestor").hidden=!g;
  $("tb-cep").setAttribute("aria-selected",String(!g));$("tb-gestor").setAttribute("aria-selected",String(g));
  if(g&&!gLoaded)gload(false)}
 $("tb-cep").onclick=function(){show("cep")};$("tb-gestor").onclick=function(){show("gestor")};
-function num(v,d){return v==null||isNaN(Number(v))?"-":Number(v).toFixed(d==null?2:d).replace(".",",")}
+function num(v,d){if(v==null||isNaN(Number(v)))return "-";d=d==null?2:d;return Number(v).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d})}
 function sgn(v,d){if(v==null||isNaN(Number(v)))return "-";var n=Number(v);return (n>0?"+":"")+num(n,d)}
 function table(t,head,rows){clear(t);var h=el("tr");head.forEach(function(c){h.appendChild(el("th",null,c))});t.appendChild(h);
  rows.forEach(function(r){var tr=el("tr");r.forEach(function(c){var o=c&&typeof c==="object"?c:{v:c};
@@ -180,17 +201,84 @@ function grender(r){var m=r.metricas||{},g=$("gk");clear(g);
   ["Subsídio total",brl(m.subsidio_total)],["Envios",m.n_envios==null?"-":Number(m.n_envios).toLocaleString("pt-BR")]]
  .forEach(function(p){var d=el("div",{"class":"kpi"});d.appendChild(el("div",{"class":"k"},p[0]));d.appendChild(el("div",{"class":"v "+(p[2]||"")},p[1]));g.appendChild(d)});
  var pe=m.periodo;$("gper").textContent=pe==null?"":(typeof pe==="object"?"Período: "+dtbr(pe.inicio)+" a "+dtbr(pe.fim)+(pe.janela_madura?" · pontualidade medida na janela madura "+dtbr(pe.janela_madura[0])+" a "+dtbr(pe.janela_madura[1]):""):"Período: "+pe);
- var ps=r.propostas||[],ap=r.aprovadas||[],vi=r.violacoes||[];
- $("gpsum").textContent=ps.length+" proposta(s); "+ap.length+" dentro do limite de mudanças; "+vi.length+" violação(ões) do gate.";
- var EPS=["EV ε=0","EV ε=-0,05","EV ε=-0,17"];
- table($("gpt"),["Prefixo","UF","Atual → recomendada","Δ custo (R$)","Δ pontual. (pts)","ΔEV/sessão"].concat(EPS).concat(["Confiança","n","Status"]),
-  ps.map(function(p){var ev=p.ev_por_eps,evs=Array.isArray(ev)?ev:(ev&&typeof ev==="object"?Object.keys(ev).map(function(k){return ev[k]}):[]);
-   return [p.p3,p.uf,String(p.atual)+" → "+String(p.recomendada),{v:sgn(p.delta_custo,2),c:dcls(p.delta_custo)},
-    {v:sgn(p.delta_pontual==null?null:Number(p.delta_pontual)*100,1),c:dcls(p.delta_pontual,1)},{v:sgn(p.delta_ev_sessao,3),c:dcls(p.delta_ev_sessao,1)}]
-    .concat([0,1,2].map(function(i){return {v:sgn(evs[i],3),c:dcls(evs[i],1)}})).concat([{v:String(p.confianca||"-"),c:p.confianca==="alta"?"pos":(p.confianca==="baixa"?"neg":"")},p.n,"pendente de aprovação humana"])}));
+ gv2(r);
+ var ps=r.propostas||[];
+ if(ps.length&&!(r.decisoes||[]).length){$("gleg").hidden=false;
+ table($("gpt"),["Prefixo","UF","Atual → recomendada","Δ custo (R$)","Δ pontual. (pts)","Confiança","n","Status"],
+  ps.map(function(p){return [p.p3,p.uf,String(p.atual)+" → "+String(p.recomendada),{v:sgn(p.delta_custo,2),c:dcls(p.delta_custo)},
+    {v:sgn(p.delta_pontual==null?null:Number(p.delta_pontual)*100,1),c:dcls(p.delta_pontual,1)},String(p.confianca||"-"),p.n==null?"-":num(p.n,0),"pendente de aprovação humana"]}))}
+ else $("gleg").hidden=true;
  bars(m.por_transportadora||[]);
  table($("gpw"),["Prefixo","UF","n","Pontualidade"],(m.piores_prefixos||[]).map(function(p){return [p.p3,p.uf,p.n,pct(p.pontualidade)]}));
  table($("gtr"),["Nó","ms","Resumo"],(r.trace||[]).map(function(t){return [t.no,num(t.ms,1),typeof t.resumo==="object"?JSON.stringify(t.resumo):t.resumo]}))}
+function pick(o,ks){o=o||{};for(var i=0;i<ks.length;i++)if(o[ks[i]]!=null)return o[ks[i]];return null}
+function kpis(box,list){clear(box);list.forEach(function(p){var d=el("div",{"class":"kpi"});d.appendChild(el("div",{"class":"k"},p[0]));
+ d.appendChild(el("div",{"class":"v "+(p[2]||""),style:"font-size:1.05rem"},p[1]));box.appendChild(d)})}
+function pts(v){return v==null||isNaN(Number(v))?"-":sgn(Number(v)*100,1)+" pts"}
+function sgnb(v){return v==null||isNaN(Number(v))?"-":(Number(v)>0?"+":"")+brl(v)}
+function empKpis(e){e=e||{};var dc=pick(e,["delta_custo_por_envio","delta_custo_envio","delta_custo"]),gs=pick(e,["ganho_semana","ganho_semanal"]),dp=pick(e,["delta_pontualidade","delta_pontual"]),di=pick(e,["indenizacao_esperada_delta_por_envio","delta_indenizacao","indenizacao_esperada"]);return [
+ ["Δ custo por envio",sgnb(dc),dcls(dc)],["Ganho por semana",brl(gs),dcls(gs,1)],["Δ pontualidade",pts(dp),dcls(dp,1)],
+ ["Δ indenização esperada / envio",sgnb(di),dcls(di)],["Envios/semana afetados",num(pick(e,["envios_semana"]),0)]]}
+function cliKpis(c){c=c||{};var p0=pick(c,["prazo_exibido_padrao","prazo_atual"]),p1=pick(c,["prazo_exibido_novo","prazo_novo","prazo_exibido"]),q0=pick(c,["pct_no_prazo_padrao","p_pontual_atual"]),q1=pick(c,["pct_no_prazo_novo","p_pontual_novo","pct_no_prazo"]),fi=pick(c,["frete_cobrado"]);return [
+ ["Prazo exibido (padrão → sistema)",p1==null?"-":(p0==null?"":num(p0,1)+" → ")+num(p1,1)+" dias úteis"],
+ ["Entrega no prazo (padrão → sistema)",q1==null?"-":(q0==null?"":pct(q0)+" → ")+pct(q1)],
+ ["Frete cobrado",fi==null||fi==="inalterado"?"inalterado":String(fi)],
+ ["Conversão","não identificável (não afirmada)"]]}
+var APST={};
+function gv2(r){var imp=r.impacto||{},dec=(r.decisoes||[]).slice(),cand=r.candidatas||[],vio=r.violacoes||[];
+ APST=r.estado_aprovacao||{};
+ kpis($("gie"),empKpis(imp.empresa));kpis($("gic"),cliKpis(imp.cliente));
+ $("gimp").textContent=(imp.empresa||imp.cliente)?"Efeito do prazo na conversão: não identificável; nenhum ganho de vendas é afirmado.":"Impacto indisponível.";
+ var box=$("gpv");clear(box);
+ var ac=dec.filter(function(d){return d.acao==="aceitar"}).sort(function(a,b){return (a.prioridade||99)-(b.prioridade||99)}),
+  rc=dec.filter(function(d){return d.acao!=="aceitar"});
+ $("gpsum").textContent=ac.length+" proposta(s) aceita(s) pelo analista; "+rc.length+" recusada(s) pelo analista; "+vio.length+" violação(ões) do gate.";
+ if(!dec.length){box.appendChild(el("p",{"class":"mut"},"Sem propostas no formato v2."));return}
+ ac.forEach(function(d){box.appendChild(pcard(d,cand,imp))});
+ if(rc.length){var det=el("details");det.appendChild(el("summary",{"class":"mut"},"Recusadas pelo analista ("+rc.length+")"));
+  rc.forEach(function(d){det.appendChild(el("p",{"class":"mut"},"Prefixo "+d.p3+": "+(d.justificativa||"-")+" ["+(d.origem==="llm"?"IA":"regra")+"]"))});box.appendChild(det)}}
+function pcard(d,cand,imp){var p3=String(d.p3),c=null,pp=null;
+ cand.forEach(function(x){if(String(x.p3)===p3&&x.carrier===d.transportadora)c=x});c=c||{};
+ (imp.por_prefixo||[]).forEach(function(x){if(String(x.p3)===p3)pp=x});
+ var card=el("div",{"class":"pcard"}),h=el("h3");
+ h.appendChild(el("span",null,"Prefixo "+p3+(c.uf?" ("+c.uf+")":"")));
+ h.appendChild(el("span",{"class":"badge"},"prioridade "+(d.prioridade==null?"-":d.prioridade)));
+ h.appendChild(el("span",{"class":"badge"},"origem: "+(d.origem==="llm"?"IA (llm)":"regra")));
+ var conf=String(c.confianca||"-"),pequena=c.n!=null&&Number(c.n)<30;
+ h.appendChild(el("span",{"class":"badge "+(["alta","media","baixa"].indexOf(conf)>=0?conf:"")},(conf==="baixa"?"BAIXA CONFIANÇA":"confiança "+conf)+" · n="+num(c.n,0)));
+ if(pequena&&conf!=="baixa")h.appendChild(el("span",{"class":"badge baixa"},"amostra pequena"));
+ card.appendChild(h);
+ var cols=el("div",{"class":"cols"}),A=el("div"),B=el("div");
+ A.appendChild(el("h4",null,"PADRÃO (atual)"));B.appendChild(el("h4",null,"SISTEMA (proposta)"));
+ [[A,c.atual||d.atual,c.custo_atual,c.prazo_atual,c.p_pontual_atual],[B,d.transportadora,c.custo_novo,c.prazo_novo,c.p_pontual_novo]].forEach(function(z){
+  z[0].appendChild(el("div",{style:"font-weight:700"},z[1]==null?"-":z[1]));
+  z[0].appendChild(el("div",{"class":"mut"},"Custo/envio: "+brl(z[2])));
+  z[0].appendChild(el("div",{"class":"mut"},"Prazo exibido: "+(z[3]==null?"-":num(z[3],1)+" dias úteis")));
+  z[0].appendChild(el("div",{"class":"mut"},"Pontualidade: "+pct(z[4])))});
+ cols.appendChild(A);cols.appendChild(B);card.appendChild(cols);
+ card.appendChild(el("p",null,"Analista ("+(d.origem==="llm"?"IA":"regra")+"): "+(d.justificativa||"sem justificativa")));
+ if(pp){var em=empKpis(pp.empresa||pp),cl=cliKpis(pp.cliente||pp);
+  card.appendChild(el("p",{"class":"mut"},"Empresa: "+em.map(function(k){return k[0]+" "+k[1]}).join("; ")+". Cliente: "+cl.map(function(k){return k[0]+" "+k[1]}).join("; ")+"."))}
+ var st=el("span",{"class":"st"}),line=el("p");line.appendChild(el("span",null,"Status: "));line.appendChild(st);card.appendChild(line);
+ var info=APST[p3]||{},cur=info.status||"pendente_gerente";
+ function setSt(s,por){st.className="st "+s;st.textContent=(STL[s]||s)+(por?" (por "+por+")":"")}
+ var ac=el("div",{"class":"acoes"}),nm=el("input",{type:"text",maxlength:80,placeholder:"Nome do gerente","aria-label":"Gerente (prefixo "+p3+")"}),
+  ba=el("button",{type:"button","class":"p"},"Aprovar"),br=el("button",{type:"button"},"Recusar"),
+  mo=el("input",{type:"text",maxlength:500,placeholder:"Motivo (opcional)","aria-label":"Motivo (prefixo "+p3+")"}),msg=el("span",{"class":"err",role:"alert"});
+ var w=el("div");w.appendChild(el("label",null,"Gerente (obrigatório)"));w.appendChild(nm);ac.appendChild(w);
+ var w2=el("div");w2.appendChild(el("label",null,"Motivo"));w2.appendChild(mo);ac.appendChild(w2);ac.appendChild(ba);ac.appendChild(br);
+ function sync(){var ok=nm.value.trim().length>0;ba.disabled=!ok;br.disabled=!ok}
+ nm.addEventListener("input",sync);sync();
+ function enviar(acao){var g=nm.value.trim();if(!g){msg.textContent="Informe o nome do gerente.";return}
+  ba.disabled=true;br.disabled=true;msg.textContent="";
+  fetch("/api/aprovar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({p3:p3,acao:acao,gerente:g,motivo:mo.value.trim()})})
+  .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.erro||"erro");return j})})
+  .then(function(){setSt(acao==="aprovar"?"aprovada":"recusada",g);ac.hidden=true})
+  .catch(function(e){msg.textContent=e.message;sync()})}
+ ba.onclick=function(){enviar("aprovar")};br.onclick=function(){enviar("recusar")};
+ setSt(cur,cur==="pendente_gerente"?"":info.gerente);
+ if(cur!=="pendente_gerente")ac.hidden=true;
+ ac.appendChild(msg);card.appendChild(ac);return card}
 function bars(cs){var box=$("gbar");clear(box);if(!cs.length){box.appendChild(el("p",{"class":"mut"},"Sem dados."));return}
  var W=520,rh=68,L=110,T=22,H=T+cs.length*rh+6,half=W-L-20,s=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Pontualidade e margem por transportadora"},null,1);
  var mx=Math.max.apply(null,cs.map(function(c){return Math.abs(Number(c.margem_media)||0)}))||1;
