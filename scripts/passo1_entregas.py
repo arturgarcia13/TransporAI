@@ -96,4 +96,5 @@ def main():
     print(f"\nhistorico_regras_site: {len(h)} linhas, {h.prefixo_cep3.nunique()} prefixos")
     print(h.alteracao.value_counts().head(8).to_string())
 
-main()
+if __name__ == "__main__":
+    main()

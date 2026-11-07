@@ -62,7 +62,8 @@
       "Relatorio com cumprimento e prazo medio",
       "Escolha de m e z registrada"
     ],
-    "passes": false
+    "passes": true,
+    "evidence": "scripts/passo5_backtest.py (24.824 obs, corte 2026-10-14) + tests/test_backtest.py; 11 passed, 2026-11-07. Escolha provisoria m=10,z=0 (menor prazo com cumprimento>=92%); vies de censura no teste, ver receipt"
   },
   {
     "category": "functional",
