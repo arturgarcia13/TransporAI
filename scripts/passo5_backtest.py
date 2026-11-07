@@ -36,7 +36,7 @@ def build_obs() -> pd.DataFrame:
     m = m[m["T"].notna()]
     m["prom_corr"] = (m.data_prometida - m.data_postagem).dt.days
     return m.rename(columns={"transportadora": "carrier"})[
-        ["envio_id", "data_pedido", "cep5", "uf", "carrier", "T", "prom_corr"]]
+        ["envio_id", "data_pedido", "data_postagem", "cep5", "uf", "carrier", "T", "prom_corr"]]
 
 
 def evaluate(train, test, m, z, alpha=0.90):

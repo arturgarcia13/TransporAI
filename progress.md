@@ -115,7 +115,9 @@ Evidência: saída do script sobre os 39.613 envios e os 5 portais (status por t
 
 ## 7. Próxima ação imediata
 
-Passo 5 feito (2026-11-07): `scripts/passo5_backtest.py` + `tests/test_backtest.py` (11 passed); `feature_list.json`: backtest passa. Receipt em `receipts/2026-11-07-backtest.md`.
-Resultado (teste = pedidos após 2026-10-14, 4.965 envios): baseline atual 94,6% no prazo, prazo médio 6,41 d corridos. d* com alpha=0,90: m=10,z=0 → 97,7% / 7,86 d (escolha provisória); m=60,z=1,0 → 99,0% / 8,99 d; z=1,645 → 99%+ com 10 a 19 d.
-Riscos: (1) viés de censura à direita: o teste só inclui entregues ou vencidos, então cumprimento fica inflado (97–99% vs meta de alpha 90%); (2) d* ficou mais longo que o prazo atual (7,9 vs 6,4) para cumprimento mais alto: a promessa só ganha em prazo se alpha cair ou o viés for corrigido; (3) latência do MIP e gap 3 de `cotacoes_frete` ainda não tratados.
-Próximo: medir latência do solver com ~594 CEPs sintéticos; investigar gap 3; avaliar alpha menor (0,80–0,85) no backtest com correção de censura (usar só pedidos de ago). Depois Passo 6 (UI). Sem aprovação pendente.
+Feito (2026-11-07), receipt `receipts/2026-11-07-latencia-gap-alpha.md`:
+- Latência: 594 CEPs x 5 transportadoras = ~2 s (SCIP, optimal); 3.000 CEPs ~22-27 s. GLOP não necessário.
+- Gap 3 de `cotacoes_frete`: não é anomalia; é a margem +2 d úteis (9 prefixos SP 010-090, desde 01/10, 946 envios).
+- Alpha: janela sem viés (postagem 03/09-02/10). Baseline real 89,0% / 6,47 d (o 94,6% era inflado). Melhor com >=92%: alpha 0,85, m=10, z=0,5 -> 92,1% / 7,90 d. Escolha provisória atualizada.
+Riscos: um único split (teste 6 dias); latência sintética; regime SP muda em 01/10.
+Próximo: Passo 6 (UI: vitrine, raio-X, ranking, sliders). Sem aprovação pendente.
