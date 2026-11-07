@@ -92,9 +92,9 @@ def make_handler(router):
                     raise ImportError
                 r = ag.explicar(rec)
                 return {"texto": str(r["texto"]), "usou_llm": bool(r.get("usou_llm")),
-                        "custo_usd": float(r.get("custo_usd") or 0)}
+                        "custo_usd": (None if r.get("custo_usd") is None else float(r["custo_usd"]))}
             except Exception:  # noqa: BLE001
-                return {"texto": rec["motivo"], "usou_llm": False, "custo_usd": 0.0}
+                return {"texto": rec["motivo"], "usou_llm": False, "custo_usd": None}
 
         def _perguntar(self, q):
             ag = _agent()
@@ -105,7 +105,7 @@ def make_handler(router):
                 return r if isinstance(r, dict) else {"texto": str(r)}
             except Exception:  # noqa: BLE001
                 return {"texto": "Assistente indisponivel no momento; use o formulario de CEP e meta.",
-                        "usou_llm": False, "custo_usd": 0.0}
+                        "usou_llm": False, "custo_usd": None}
 
     return H
 

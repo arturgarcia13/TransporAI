@@ -1,4 +1,4 @@
-# progress.md — Smart Freight Router (Desafio 3 · Transportes)
+﻿# progress.md — Smart Freight Router (Desafio 3 · Transportes)
 
 Atualizado em 2026-11-07 (fim de sessão). Especificação em `intent.md` (v4.0; premissas parcialmente superadas pelos achados abaixo).
 
@@ -104,5 +104,6 @@ Atualizado em 2026-11-07 (fim de sessão). Especificação em `intent.md` (v4.0;
 ## 7. Próxima ação imediata (atualizado após o MVP, 2026-11-07)
 
 - **Pronto e commitado:** Router por CEP, agente (modo offline), Normalizer, UI de tela única, 41 testes. ML avaliado: **empata** com o estatístico, não ligado (receipt `2026-11-07-mvp-router.md`).
-- **Falta para a demo:** (1) olhar a UI no navegador; (2) grafo de 3 nós (LangGraph não instalado, pedir confirmação); (3) `feature_list`: UI e grafo seguem `passes:false`. LLM real já validado (receipt).
+- **UI verificada no navegador (2026-11-07):** CEP, slider, selo de baixa confiança, tabela, gráfico, explicação por IA e pergunta em linguagem natural funcionam; sem erros no console. **Falta:** (2) grafo de 3 nós (LangGraph não instalado, pedir confirmação); (3) `feature_list`: UI e grafo seguem `passes:false`. LLM real já validado (receipt).
 - Risco: a "IA" visível hoje é o LLM com guardrail; o ML não agregou.
+

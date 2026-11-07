@@ -86,7 +86,7 @@ $("f").addEventListener("submit",function(ev){ev.preventDefault();
  get("/api/recomendar"+qs).then(function(r){if(my!==seq)return;render(r);
   $("exp").textContent="Gerando explicacao...";
   get("/api/explicar"+qs).then(function(x){if(my!==seq)return;
-   $("exp").textContent=x.texto+(x.usou_llm?" (gerada por IA, custo US$ "+Number(x.custo_usd).toFixed(4)+")":" (gerada por regra)")})
+   $("exp").textContent=x.texto+(x.usou_llm?" (gerada por IA"+(x.custo_usd==null?", custo n/d":", custo US$ "+Number(x.custo_usd).toFixed(4))+")":" (gerada por regra)")})
   .catch(function(){if(my===seq)$("exp").textContent=r.motivo})
  }).catch(function(e){$("msg").textContent=e.message;$("res").hidden=true})});
 function render(r){
@@ -133,7 +133,7 @@ $("q").addEventListener("submit",function(ev){ev.preventDefault();var q=$("pq").
  clear(o);o.appendChild(el("span",{"class":"mut"},"Consultando..."));
  get("/api/perguntar?q="+encodeURIComponent(q)).then(function(j){clear(o);
   o.appendChild(el("p",null,j.texto!=null?j.texto:(j.resposta!=null?j.resposta:JSON.stringify(j))));
-  if(j.custo_usd!=null)o.appendChild(el("span",{"class":"mut"},(j.usou_llm?"IA":"regra")+" | US$ "+Number(j.custo_usd).toFixed(4)))})
+  o.appendChild(el("span",{"class":"mut"},(j.usou_llm?"IA":"regra")+" | "+(j.custo_usd==null?"custo n/d":"US$ "+Number(j.custo_usd).toFixed(4))))})
  .catch(function(e){clear(o);o.appendChild(el("span",{"class":"err"},e.message))})});
 })();
 </script>
