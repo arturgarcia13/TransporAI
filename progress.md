@@ -78,6 +78,18 @@ Evidência: `Import-Csv` + `Group-Object` sobre `checkout_conversao.csv` (70.133
 - Pacotes via pip: `ortools` 9.15.6755, `pandas` 3.1.1, `pytest`. Verificado com `import ortools, pandas`. `pytest` instalado, ainda não executado. LangGraph ainda não instalado.
 - Nada disso foi commitado como código; `init.sh`/Commands ainda por criar e devem fixar versões.
 
+## 4e. Resultado do Passo 1, parte 3 (2026-11-07; `scripts/passo1_entregas.py`, rodar com `python -I`)
+
+Evidência: saída do script sobre os 39.613 envios e os 5 portais (status por tabela fixa em código; a linha com instrução a IA do Rápido Sul não casa a tabela e foi ignorada, 1 linha).
+
+- **Cobertura dos portais confirmada como pré-integração:** sem evento em portal por mês do pedido: ago 10.019/11.891 (84%), set 247/12.968 (1,9%), out 1.307/14.254 (9,2%, pedidos recentes), nov 496/500 (após a exportação de 30/10). O "resto" de 31% é efeito de janela, não perda. Usar só envios presentes nos portais para estimar d\*.
+- **Entrega:** 24.462 entregues de 27.215 envios em portal. Data de entrega = primeiro evento de entrega (EJ/RS/TN `entregue`, CA "entregue ao destinatário" convertido de UTC para America/Sao_Paulo, VL 50 e 55). `no_prazo` = data de entrega <= `data_prometida`.
+- **% no prazo entre entregues:** ViaLog 94,5 · Rápido Sul 92,6 · Expressa Já 88,7 · Correio Ágil 88,0 · TransNorte 86,4. Contando não entregues como atraso: 87,7 / 84,7 / 78,7 / 78,2 / 75,2. Só ViaLog e Rápido Sul passam da meta de 92% entre entregues, e nenhuma passa contando as não entregues (parte é censura por janela, parte extravio/devolução).
+- **Atraso (dias corridos) entre entregues:** mediana negativa em todas (entrega antes do prometido), P90 entre 0 e 1; cauda longa até 28–35 dias (extravios tardios), o que justifica a censura em 31 dias.
+- **`cotacoes_frete`:** 189.805 linhas, 5 cotações por envio; `selecionada=1` coincide 100% com a transportadora do envio. `prazo_exibido - prazo_transportadora` = 1 em 38.667 envios e **3 em 946** (anomalia a investigar: provável margem de +2 do prefixo; cruzar com `historico_regras_site`).
+- **`historico_regras_site`:** 261 linhas, 148 prefixos; eventos: carga de tabelas 01/07 (148), início/fim de teste A/B de frete (52 cada, desconto de R$ 5,00), margem de +2 dias em 9 prefixos do Sudeste. **O teste A/B de frete dá o controle de frete para a curva logit** (ver §5, elasticidade).
+- **Divergência de documentação:** o dicionário descreve `portal_transnorte.json`, mas o arquivo real é CSV (`rastreio,destino_cidade,destino_uf,quando,status,local`), sem coluna `observacao`.
+
 ## 5. Riscos e perguntas abertas
 
 - A base tem datas de postagem/entrega e status que permitam identificar pedidos em trânsito ou extraviados?
@@ -103,6 +115,4 @@ Evidência: `Import-Csv` + `Group-Object` sobre `checkout_conversao.csv` (70.133
 
 ## 7. Próxima ação imediata
 
-Feito em 2026-11-07: `CLAUDE.md` Commands preenchido; `init.sh` criado (saída `init.sh: OK`: Python 3.12.10, ortools 9.15.6755, pandas 3.1.1, pytest 9.2.0); `feature_list.json` criado (9 itens: cenários A–E, backtest, normalizador, grafo, UI; todos `passes: false`). Lint real ainda não instalado (usa `compileall`).
-
-Próximo: concluir o Passo 1 com Python (script versionado em `scripts/`): data de entrega por envio a partir dos portais, % no prazo por transportadora, cobertura dos portais, `cotacoes_frete`/`historico_regras_site`; depois atualizar `intent.md` §8 com 4b/4c. Sem aprovação pendente.
+Passo 1 concluído em dados (4b–4e). Falta apenas **atualizar `intent.md` §8** com 4b–4e. Depois, Passo 3: `calc_d_star()` com fixtures dos cenários A e B (criar `src/` e `tests/`). Investigar antes a anomalia do gap 3 em `cotacoes_frete` e usar o teste A/B de `historico_regras_site` como controle de frete na conversão. Sem aprovação pendente.
