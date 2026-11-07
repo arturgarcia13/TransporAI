@@ -105,9 +105,10 @@ def test_gestor_cache_e_narrativa():
         assert s == 200 and n == {"texto": "Texto da narrativa", "usou_llm": False, "custo_usd": None}
         _get(p, "/api/gestor?refresh=1")
         assert calls["n"] == 2
-        # aba existente continua funcionando e UI nao usa innerHTML
+        # UI so tem o dashboard do gerente (consulta por CEP removida) e nao usa innerHTML
         s, b = _get(p, "/")
-        assert b"innerHTML" not in b and "Visão do gerente".encode() in b and b"Consulta CEP" in b
+        assert b"innerHTML" not in b and "Visão do gerente".encode() in b and b"Consulta CEP" not in b
+        assert b"/api/recomendar" not in b and b"/api/perguntar" not in b
         assert "não é identificável".encode() in b
         assert _get(p, "/api/recomendar?cep=01310100&meta=0.9")[0] == 200
     finally:
@@ -224,5 +225,19 @@ def test_ui_gerente_sem_innerhtml():
         b = _get(srv.server_address[1], "/")[1]
         assert b"innerHTML" not in b and b"Aprovar" in b and b"Recusar" in b and "Padrão: ".encode() in b
         assert "Visão do gestor".encode() not in b
+    finally:
+        srv.shutdown()
+
+
+def test_assets_lista_branca():
+    srv = _run()
+    try:
+        p = srv.server_address[1]
+        s, b = _get(p, "/assets/gogroup-blue.png")
+        assert s == 200 and b[1:4] == b"PNG"
+        assert _get(p, "/assets/gogroup-white.png")[0] == 200
+        for rota in ("/assets/", "/assets/../ui/server.py", "/assets/%2e%2e/CLAUDE.md", "/assets/outro.png"):
+            assert _get(p, rota)[0] == 404, rota
+        assert "/assets/gogroup-blue.png".encode() in _get(p, "/")[1]
     finally:
         srv.shutdown()

@@ -8,7 +8,14 @@ Atualizado em 2026-11-07 (fim de sessão). Especificação em `intent.md` (v4.0;
 - **Não rastreado:** `explicacao-smart-freight-router.md` (conferir antes de commitar). Receipt: `receipts/2026-11-07-robustez-valor.md`.
 - **Próxima ação:** §7.
 
-## 0b. Contrato da unidade atual (2026-11-07, UX da aba do gerente)
+## 0c. Contrato da unidade atual (2026-11-07, UI Gogroup via DESIGN.md; só dashboard do gerente)
+- **Outcome:** `ui/index.html` reescrita no layout de DESIGN.md (moldura limão, shell, sidebar, topbar, grid de stat cards, gauge, barras em pílula, Poppins, tokens da marca); aba "Consulta CEP" e "Pergunte" removidas da UI; só a visão do gerente. Conteúdo dos cards mapeado para dados reais do grafo (sem dados fictícios da referência Donezo).
+- **Escopo:** `ui/index.html`, `ui/server.py` (só rota estática `/assets/` com lista branca dos 2 logos), `tests/test_ui.py`, `assets/` (logos), `DESIGN.md`, `progress.md`. Não-metas: endpoints `/api/recomendar|explicar|perguntar|cep` continuam no backend (testados), sem mudar regras de aprovação.
+- **Evidência:** `pytest tests -q` verde; captura no Chrome em 1440 e em larguras menores.
+- **Aprovação humana:** nenhuma nova. **Teto:** 3 reparos por falha.
+- **Resultado:** feito; 92 passed; receipt `receipts/2026-11-07-ui-gogroup.md`. Próxima ação: revisão humana do visual; decidir se remove do backend os endpoints de consulta por CEP.
+
+## 0b. Contrato da unidade anterior (2026-11-07, UX da aba do gerente)
 - **Outcome:** aba "Visão do gerente" orientada à decisão: resumo no topo (trocas pendentes, ganho/semana, Δ custo, Δ pontualidade, prazo exibido), progresso de decisões, lista de propostas compacta e expansível, nome do gerente informado uma vez, filtro pendentes/decididas, diagnóstico recolhido.
 - **Escopo:** `ui/index.html`, `progress.md`, `receipts/2026-11-07-ux-gerente.md`. Não-metas: backend, `server.py`, regras de aprovação, Figma (sem arquivo Figma informado; regras do figma-designer aplicadas como tokens no CSS).
 - **Evidência:** `pytest tests -q` verde (test_ui exige sem `innerHTML`, "Aprovar", "Recusar", "Padrão: ") + captura no Chrome.

@@ -17,6 +17,9 @@ for _p in (ROOT, ROOT / "src"):
 
 PORT = 8765
 INDEX = Path(__file__).with_name("index.html")
+# Arquivos estaticos servidos pela UI: lista branca fixa (sem path traversal).
+ASSETS = {"/assets/gogroup-blue.png": ROOT / "assets" / "gogroup-blue.png",
+          "/assets/gogroup-white.png": ROOT / "assets" / "gogroup-white.png"}
 
 
 def _agent():
@@ -190,6 +193,11 @@ def make_handler(router, gestor_exec=None, aprovacao_store=None):
             try:
                 if u.path == "/":
                     return self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8")
+                if u.path in ASSETS:
+                    f = ASSETS[u.path]
+                    if not f.is_file():
+                        return self._send(404, {"erro": "nao encontrado"})
+                    return self._send(200, f.read_bytes(), "image/png")
                 if u.path in ("/api/recomendar", "/api/explicar"):
                     cep, meta = validar(qs)
                     rec = router.recomendar(cep, meta)
