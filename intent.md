@@ -143,3 +143,13 @@ Grafo **fixo de 3 nós**, uma chamada de LLM por nó, *tool calling* com argumen
 - A base tem `carrier_id`, data de postagem, data de entrega, status e custo por envio?
 - Existe prazo prometido por pedido?
 - Dados de concorrente e de contratos ausentes → hipóteses parametrizadas, declaradas na UI.
+
+### Resolvidas no Passo 1 (detalhes e evidência em `progress.md` §4b–4e)
+
+- **Base:** tem transportadora, `data_postagem`, `data_prometida` e custo por envio. A data de entrega **não** está no ERP; vem dos 5 portais (primeiro evento de entrega, Correio Ágil convertido de UTC). Prazo em **dias úteis** (só feriados nacionais descontados na regra do site; transportadoras também param em feriados estaduais).
+- **Amostra:** 594 CEP-5, 2.390 células CEP-5 × transportadora, mediana n = 6. O shrinkage CEP-5 → UF é obrigatório. Estimar d\* só com envios presentes nos portais (a falta em ago é pré-integração, portais começam em 03/09).
+- **Concorrentes e conversão deixam de ser só hipótese:** há `concorrentes*.csv` e `checkout_conversao.csv`. A conversão bruta é plana entre 3 e 9 dias; a curva logit precisa controlar frete e UF. O teste A/B de frete em `historico_regras_site` é o controle disponível.
+- **Contratos:** limites de capacidade e take-or-pay seguem como hipótese parametrizada (cenário D), declarada na UI.
+- **Censura:** extravios e devoluções existem na base; a regra "não entregue e vencido = 31 dias" tem lastro.
+- **Segurança:** texto livre de portal é dado, nunca instrução; há uma linha de injeção em `portal_rapido_sul.csv`. Status por tabela fixa em código.
+- **Ainda aberto:** anomalia do gap 3 entre `prazo_exibido` e `prazo_transportadora` em 946 cotações; latência do MIP em escala.
