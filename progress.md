@@ -8,6 +8,13 @@ Atualizado em 2026-11-07 (fim de sessão). Especificação em `intent.md` (v4.0;
 - **Não rastreado:** `explicacao-smart-freight-router.md` (conferir antes de commitar). Receipt: `receipts/2026-11-07-robustez-valor.md`.
 - **Próxima ação:** §7.
 
+## 0b. Contrato da unidade atual (2026-11-07, UX da aba do gerente)
+- **Outcome:** aba "Visão do gerente" orientada à decisão: resumo no topo (trocas pendentes, ganho/semana, Δ custo, Δ pontualidade, prazo exibido), progresso de decisões, lista de propostas compacta e expansível, nome do gerente informado uma vez, filtro pendentes/decididas, diagnóstico recolhido.
+- **Escopo:** `ui/index.html`, `progress.md`, `receipts/2026-11-07-ux-gerente.md`. Não-metas: backend, `server.py`, regras de aprovação, Figma (sem arquivo Figma informado; regras do figma-designer aplicadas como tokens no CSS).
+- **Evidência:** `pytest tests -q` verde (test_ui exige sem `innerHTML`, "Aprovar", "Recusar", "Padrão: ") + captura no Chrome.
+- **Aprovação humana:** nenhuma nova; o sistema continua sem aprovar em nome do gerente.
+- **Teto:** 3 reparos por falha.
+
 ## 1. Contrato da tarefa atual (2026-11-07, fechamento de riscos do núcleo; frontend por último)
 
 - **Outcome:** cada risco vira medição com dado real ou limite declarado: (R1) robustez do backtest; (R2) motor vs baselines; (R3) cumprimento por prefixo-3; (R4) regime SP 01/10; (R5) elasticidade; (R6) latência com demanda real; **(R7, novo) roteamento custo × cumprimento com estimador calibrado.**

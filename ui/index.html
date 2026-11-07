@@ -43,6 +43,56 @@ svg{width:100%;height:auto;max-height:300px}
 button:disabled{opacity:.5;cursor:not-allowed}
 .neg{color:var(--bad)}.pos{color:var(--ok)}
 #gaviso{margin-top:12px;padding:8px;border-left:4px solid var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent);font-size:.9rem}
+/* ---- UX do gerente: escala de espaco 4/8/12/16/24/32 e raios 6/8/12 ---- */
+:root{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--r1:6px;--r2:8px;--r3:12px}
+main{max-width:1040px}
+.tabs button{min-height:40px}
+button{min-height:40px}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.hero{padding:var(--s5);border-radius:var(--r3)}
+.hero h2{font-size:1.5rem;line-height:1.25;margin:0 0 var(--s2)}
+.hero .lead{margin:0;max-width:68ch}
+.tag{display:inline-block;margin-top:var(--s2);font-size:.75rem;color:var(--mut);border:1px solid var(--bd);border-radius:99px;padding:1px var(--s2)}
+.impact{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s3);margin-top:var(--s4)}
+.impact>div{padding:var(--s3);border-radius:var(--r2);background:var(--bg);border:1px solid var(--bd)}
+.impact .v{font-size:1.5rem;font-weight:700;line-height:1.2}
+.prog{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s4)}
+.prog .bar{flex:1;height:8px;border-radius:99px;background:var(--bd);overflow:hidden}
+.prog .bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s cubic-bezier(.22,1,.36,1)}
+.tool{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:end;margin-top:var(--s4);position:sticky;top:0;z-index:2;background:var(--bg);padding:var(--s2) 0;border-bottom:1px solid var(--bd)}
+.tool input[type=text]{width:220px}
+.chips{display:flex;gap:var(--s1);margin-left:auto}
+.chips button{border-radius:99px;padding:var(--s1) var(--s3)}
+.chips button[aria-pressed=true]{background:var(--ac);color:#fff;border-color:var(--ac)}
+.prop{border:1px solid var(--bd);border-radius:var(--r3);background:var(--card);margin-top:var(--s2)}
+.prop[open]{border-color:var(--ac)}
+.prop>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(150px,.8fr) 2fr 90px 90px auto auto;gap:var(--s3);align-items:center;padding:var(--s3) var(--s4);min-height:56px}
+.prop>summary::-webkit-details-marker{display:none}
+.prop>summary::before{content:"▸";position:absolute;margin-left:-14px;color:var(--mut)}
+.prop[open]>summary::before{content:"▾"}
+.prop>summary{position:relative}
+.rt{font-weight:600;white-space:nowrap}.rt .arrow{color:var(--mut);margin:0 var(--s1)}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.num small{display:block;font-weight:400;color:var(--mut);font-size:.72rem}
+.chip{display:inline-flex;gap:var(--s1);align-items:center;font-size:.8rem;font-weight:600;padding:2px var(--s2);border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.chip.pendente_gerente{color:var(--warn)}.chip.aprovada{color:var(--ok)}.chip.recusada{color:var(--bad)}
+.pbody{padding:0 var(--s4) var(--s4);border-top:1px solid var(--bd)}
+.pbody .cols{margin-top:var(--s3)}
+.why{margin:var(--s3) 0 0;padding:var(--s3);border-radius:var(--r2);background:var(--hl)}
+.why b{display:block;font-size:.8rem;color:var(--mut);font-weight:600}
+.pbody .acoes{padding-top:var(--s3)}
+.pbody .acoes input{width:100%;min-width:200px}
+.pbody .acoes .mo{flex:1 1 220px}
+button.ok{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600}
+button.no{color:var(--bad);border-color:var(--bad)}
+.diag{margin-top:var(--s5)}.diag>summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+.vazio{padding:var(--s5);text-align:center}
+@media (max-width:720px){
+ .prop>summary{grid-template-columns:1fr 1fr;gap:var(--s2)}
+ .prop>summary .rt{grid-column:1/-1}
+ .num{text-align:left}.chips{margin-left:0}.tool input[type=text]{width:100%}
+ .hero{padding:var(--s4)}
+}
+@media (prefers-reduced-motion:reduce){.prog .bar i{transition:none}}
 </style>
 </head>
 <body>
@@ -77,16 +127,29 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </form>
 </div>
 <div id="v-gestor" hidden>
- <div id="gaviso" role="note"><b>Aviso:</b> o efeito do prazo exibido na conversão não é identificável nos dados (conversão plana de 3 a 9 dias). Nenhuma troca de transportadora padrão vale sem aprovação de um gerente humano.</div>
- <div class="row" style="margin-top:8px"><button type="button" id="grf">Recalcular</button><span id="gmsg" class="err" role="alert"></span></div>
- <div class="card"><h2>Indicadores</h2><div class="grid" id="gk"></div><p class="mut" id="gper"></p></div>
- <div class="card"><h2>Narrativa</h2><p id="gnar" class="mut">Carregando narrativa...</p><span class="mut" id="gnarr"></span></div>
- <div class="card"><h2>Impacto estimado (propostas aceitas)</h2><div class="cols"><div><h4>Empresa</h4><div class="grid" id="gie"></div></div><div><h4>Cliente</h4><div class="grid" id="gic"></div></div></div><p class="mut" id="gimp"></p></div>
- <div class="card"><h2>Propostas por prefixo: padrão vs sistema</h2><p class="mut" id="gpsum"></p><div id="gpv"></div></div>
- <div class="card" id="gleg" hidden><h2>Propostas (formato anterior)</h2><div class="wrap"><table id="gpt"></table></div></div>
- <div class="card"><h2>Por transportadora</h2><div id="gbar"></div></div>
- <div class="card"><h2>Piores prefixos (pontualidade, n≥30)</h2><div class="wrap"><table id="gpw"></table></div></div>
- <div class="card"><h2>Trace do grafo</h2><div class="wrap"><table id="gtr"></table></div></div>
+ <section class="card hero" aria-labelledby="gh1">
+  <h2 id="gh1">Carregando decisões...</h2>
+  <p id="gnar" class="mut lead">Carregando narrativa...</p><span class="tag" id="gnarr" hidden></span>
+  <div class="impact" id="gimpk"></div>
+  <div class="prog"><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="gbar0"><i id="gprog"></i></div><span class="mut" id="gprogt"></span></div>
+  <p class="mut" id="gimp" style="margin:var(--s3) 0 0"></p>
+ </section>
+ <div class="tool">
+  <div><label for="gnome">Aprovando como (gerente)</label><input id="gnome" type="text" maxlength="80" placeholder="Seu nome" autocomplete="name"></div>
+  <div class="chips" role="group" aria-label="Filtrar propostas"><button type="button" data-f="pend" aria-pressed="true">Pendentes <span id="cpend"></span></button><button type="button" data-f="dec" aria-pressed="false">Decididas <span id="cdec"></span></button><button type="button" data-f="all" aria-pressed="false">Todas</button></div>
+  <button type="button" id="grf">Recalcular</button><span id="gmsg" class="err" role="alert"></span>
+ </div>
+ <p class="mut" id="gpsum" style="margin:var(--s3) 0 0"></p>
+ <div id="gpv"></div>
+ <div id="gaviso" role="note"><b>Limite declarado:</b> o efeito do prazo exibido na conversão não é identificável nos dados (conversão plana de 3 a 9 dias), então nenhum ganho de vendas é afirmado. Nenhuma troca de transportadora padrão vale sem a aprovação de um gerente humano.</div>
+ <div class="card"><h2>Indicadores da operação</h2><div class="grid" id="gk"></div><p class="mut" id="gper"></p></div>
+ <details class="card diag"><summary>Diagnóstico e auditoria</summary>
+  <h2 style="margin-top:var(--s4)">Impacto detalhado</h2><div class="cols"><div><h4>Empresa</h4><div class="grid" id="gie"></div></div><div><h4>Cliente</h4><div class="grid" id="gic"></div></div></div>
+  <div id="gleg" hidden><h2 style="margin-top:var(--s4)">Propostas (formato anterior)</h2><div class="wrap"><table id="gpt"></table></div></div>
+  <h2 style="margin-top:var(--s4)">Por transportadora</h2><div id="gbar"></div>
+  <h2 style="margin-top:var(--s4)">Piores prefixos (pontualidade, n≥30)</h2><div class="wrap"><table id="gpw"></table></div>
+  <h2 style="margin-top:var(--s4)">Trace do grafo</h2><div class="wrap"><table id="gtr"></table></div>
+ </details>
 </div>
 </main>
 <script>
@@ -186,11 +249,11 @@ function table(t,head,rows){clear(t);var h=el("tr");head.forEach(function(c){h.a
  rows.forEach(function(r){var tr=el("tr");r.forEach(function(c){var o=c&&typeof c==="object"?c:{v:c};
   tr.appendChild(el("td",o.c?{"class":o.c}:null,o.v==null?"-":o.v))});t.appendChild(tr)})}
 function dcls(v,inv){v=Number(v);if(!v)return "";return (inv?v>0:v<0)?"pos":"neg"}
-function gload(refresh){var my=++gseq;$("gmsg").textContent="";$("gnar").textContent="Carregando narrativa...";$("gnarr").textContent="";
+function gload(refresh){var my=++gseq;$("gmsg").textContent="";$("gnar").textContent="Carregando narrativa...";$("gnarr").hidden=true;
  get("/api/gestor"+(refresh?"?refresh=1":"")).then(function(r){if(my!==gseq)return;gLoaded=true;grender(r);
   get("/api/gestor/narrativa").then(function(n){if(my!==gseq)return;
    $("gnar").textContent=n.texto||"Sem narrativa disponível.";
-   $("gnarr").textContent=(n.usou_llm?"IA":"regra")+" | "+(n.custo_usd==null?"custo n/d":"US$ "+Number(n.custo_usd).toFixed(4))})
+   $("gnarr").hidden=false;$("gnarr").textContent=(n.usou_llm?"Resumo por IA":"Resumo por regra")+" | "+(n.custo_usd==null?"custo n/d":"US$ "+Number(n.custo_usd).toFixed(4))})
   .catch(function(e){if(my===gseq)$("gnar").textContent="Narrativa indisponível: "+e.message})})
  .catch(function(e){if(my===gseq){$("gmsg").textContent=e.message;$("gnar").textContent=""}})}
 $("grf").onclick=function(){gload(true)};
@@ -224,61 +287,87 @@ function cliKpis(c){c=c||{};var p0=pick(c,["prazo_exibido_padrao","prazo_atual"]
  ["Entrega no prazo (padrão → sistema)",q1==null?"-":(q0==null?"":pct(q0)+" → ")+pct(q1)],
  ["Frete cobrado",fi==null||fi==="inalterado"?"inalterado":String(fi)],
  ["Conversão","não identificável (não afirmada)"]]}
-var APST={};
+var APST={},FILT="pend",ROWS=[];
+var NOME=$("gnome");try{NOME.value=localStorage.getItem("gerente")||""}catch(e){}
+NOME.addEventListener("input",function(){try{localStorage.setItem("gerente",NOME.value.trim())}catch(e){}ROWS.forEach(function(r){r.sync()})});
+var GLY={pendente_gerente:"●",aprovada:"✓",recusada:"✕"};
+function applyFilter(){var np=0,nd=0;
+ ROWS.forEach(function(r){var dec=r.status()!=="pendente_gerente";if(dec)nd++;else np++;
+  r.node.hidden=!(FILT==="all"||(FILT==="pend"&&!dec)||(FILT==="dec"&&dec))});
+ $("cpend").textContent="("+np+")";$("cdec").textContent="("+nd+")";
+ document.querySelectorAll(".chips button").forEach(function(b){b.setAttribute("aria-pressed",String(b.getAttribute("data-f")===FILT))});
+ var tot=ROWS.length,pc=tot?Math.round(nd/tot*100):0;
+ $("gprog").style.width=pc+"%";$("gbar0").setAttribute("aria-valuenow",String(pc));
+ $("gprogt").textContent=tot?nd+" de "+tot+" decididas":"";
+ var h=$("gh1");
+ if(!tot)h.textContent="Nenhuma troca proposta para decidir";
+ else if(np===0)h.textContent="Todas as "+tot+" propostas foram decididas";
+ else h.textContent=np+(np===1?" troca aguarda":" trocas aguardam")+" a sua decisão";
+ var v=$("gpv").querySelector(".vazio");if(v)v.remove();
+ if(tot&&ROWS.every(function(r){return r.node.hidden})){var p=el("p",{"class":"mut vazio"},FILT==="pend"?"Nada pendente. Veja as decididas ou recalcule.":"Nada por aqui ainda.");$("gpv").appendChild(p)}}
+document.querySelectorAll(".chips button").forEach(function(b){b.onclick=function(){FILT=b.getAttribute("data-f");applyFilter()}});
 function gv2(r){var imp=r.impacto||{},dec=(r.decisoes||[]).slice(),cand=r.candidatas||[],vio=r.violacoes||[];
- APST=r.estado_aprovacao||{};
+ APST=r.estado_aprovacao||{};ROWS=[];
  kpis($("gie"),empKpis(imp.empresa));kpis($("gic"),cliKpis(imp.cliente));
- $("gimp").textContent=(imp.empresa||imp.cliente)?"Efeito do prazo na conversão: não identificável; nenhum ganho de vendas é afirmado.":"Impacto indisponível.";
+ var ek=empKpis(imp.empresa),ck=cliKpis(imp.cliente),hi=$("gimpk");clear(hi);
+ if(imp.empresa||imp.cliente){[[ek[1][0],ek[1][1],ek[1][2]],[ek[0][0],ek[0][1],ek[0][2]],[ek[2][0],ek[2][1],ek[2][2]],["Prazo exibido ao cliente",ck[0][1],""]].forEach(function(p){
+  var d=el("div");d.appendChild(el("div",{"class":"k"},p[0]));d.appendChild(el("div",{"class":"v "+(p[2]||"")},p[1]));hi.appendChild(d)})}
+ $("gimp").textContent=(imp.empresa||imp.cliente)?"Estimativa se todas as propostas aceitas forem aprovadas. Frete cobrado inalterado; efeito na conversão não identificável.":"Impacto indisponível.";
  var box=$("gpv");clear(box);
  var ac=dec.filter(function(d){return d.acao==="aceitar"}).sort(function(a,b){return (a.prioridade||99)-(b.prioridade||99)}),
   rc=dec.filter(function(d){return d.acao!=="aceitar"});
- $("gpsum").textContent=ac.length+" proposta(s) aceita(s) pelo analista; "+rc.length+" recusada(s) pelo analista; "+vio.length+" violação(ões) do gate.";
- if(!dec.length){box.appendChild(el("p",{"class":"mut"},"Sem propostas no formato v2."));return}
- ac.forEach(function(d){box.appendChild(pcard(d,cand,imp))});
- if(rc.length){var det=el("details");det.appendChild(el("summary",{"class":"mut"},"Recusadas pelo analista ("+rc.length+")"));
-  rc.forEach(function(d){det.appendChild(el("p",{"class":"mut"},"Prefixo "+d.p3+": "+(d.justificativa||"-")+" ["+(d.origem==="llm"?"IA":"regra")+"]"))});box.appendChild(det)}}
+ $("gpsum").textContent="Ordenadas por prioridade do analista. "+rc.length+" recusada(s) pelo analista ficam recolhidas ao fim da lista"+(vio.length?"; o gate cortou "+vio.length+" excedente(s) por regra":"")+".";
+ if(!dec.length){box.appendChild(el("p",{"class":"mut vazio"},"Sem propostas no formato v2."))}
+ ac.forEach(function(d,i){var row=pcard(d,cand,imp);ROWS.push(row);box.appendChild(row.node);
+  if(i===0&&row.status()==="pendente_gerente")row.node.open=true});
+ if(rc.length){var det=el("details",{"class":"diag"});det.appendChild(el("summary",{"class":"mut"},"Recusadas pelo analista ("+rc.length+")"));
+  rc.forEach(function(d){det.appendChild(el("p",{"class":"mut"},"Prefixo "+d.p3+": "+(d.justificativa||"-")+" ["+(d.origem==="llm"?"IA":"regra")+"]"))});box.appendChild(det)}
+ applyFilter()}
 function pcard(d,cand,imp){var p3=String(d.p3),c=null,pp=null;
  cand.forEach(function(x){if(String(x.p3)===p3&&x.carrier===d.transportadora)c=x});c=c||{};
  (imp.por_prefixo||[]).forEach(function(x){if(String(x.p3)===p3)pp=x});
- var card=el("div",{"class":"pcard"}),h=el("h3");
- h.appendChild(el("span",null,"Prefixo "+p3+(c.uf?" ("+c.uf+")":"")));
- h.appendChild(el("span",{"class":"badge"},"prioridade "+(d.prioridade==null?"-":d.prioridade)));
- h.appendChild(el("span",{"class":"badge"},"origem: "+(d.origem==="llm"?"IA (llm)":"regra")));
+ var info=APST[p3]||{},cur=info.status||"pendente_gerente",who=info.gerente||"";
+ var node=el("details",{"class":"prop"}),sm=el("summary");
  var conf=String(c.confianca||"-"),pequena=c.n!=null&&Number(c.n)<30;
- h.appendChild(el("span",{"class":"badge "+(["alta","media","baixa"].indexOf(conf)>=0?conf:"")},(conf==="baixa"?"BAIXA CONFIANÇA":"confiança "+conf)+" · n="+num(c.n,0)));
- if(pequena&&conf!=="baixa")h.appendChild(el("span",{"class":"badge baixa"},"amostra pequena"));
- card.appendChild(h);
- var cols=el("div",{"class":"cols"}),A=el("div"),B=el("div");
+ var rt=el("div",{"class":"rt"});rt.appendChild(el("div",null,"Prefixo "+p3+(c.uf?" · "+c.uf:"")));
+ sm.appendChild(rt);
+ var tr=el("div",{"class":"rt"});tr.appendChild(el("span",{"class":"mut",style:"font-weight:400"},"Padrão: "));tr.appendChild(document.createTextNode(String(c.atual||d.atual||"-")));
+ tr.appendChild(el("span",{"class":"arrow"},"→"));tr.appendChild(el("span",{style:"color:var(--ac)"},String(d.transportadora||"-")));sm.appendChild(tr);
+ var n1=el("div",{"class":"num "+dcls(c.delta_custo)},sgnb(c.delta_custo));n1.appendChild(el("small",null,"custo/envio"));sm.appendChild(n1);
+ var n2=el("div",{"class":"num "+dcls(c.delta_pontual,1)},pts(c.delta_pontual));n2.appendChild(el("small",null,"pontualidade"));sm.appendChild(n2);
+ var cf=el("span",{"class":"badge "+(["alta","media","baixa"].indexOf(conf)>=0?conf:"")},(conf==="baixa"?"BAIXA CONFIANÇA":"confiança "+conf)+(pequena&&conf!=="baixa"?" · amostra pequena":""));sm.appendChild(cf);
+ var st=el("span",{"class":"chip"});sm.appendChild(st);node.appendChild(sm);
+ var body=el("div",{"class":"pbody"}),cols=el("div",{"class":"cols"}),A=el("div"),B=el("div");
  A.appendChild(el("h4",null,"PADRÃO (atual)"));B.appendChild(el("h4",null,"SISTEMA (proposta)"));
  [[A,c.atual||d.atual,c.custo_atual,c.prazo_atual,c.p_pontual_atual],[B,d.transportadora,c.custo_novo,c.prazo_novo,c.p_pontual_novo]].forEach(function(z){
   z[0].appendChild(el("div",{style:"font-weight:700"},z[1]==null?"-":z[1]));
   z[0].appendChild(el("div",{"class":"mut"},"Custo/envio: "+brl(z[2])));
   z[0].appendChild(el("div",{"class":"mut"},"Prazo exibido: "+(z[3]==null?"-":num(z[3],1)+" dias úteis")));
   z[0].appendChild(el("div",{"class":"mut"},"Pontualidade: "+pct(z[4])))});
- cols.appendChild(A);cols.appendChild(B);card.appendChild(cols);
- card.appendChild(el("p",null,"Analista ("+(d.origem==="llm"?"IA":"regra")+"): "+(d.justificativa||"sem justificativa")));
+ cols.appendChild(A);cols.appendChild(B);body.appendChild(cols);
+ var why=el("p",{"class":"why"});why.appendChild(el("b",null,"Por que propomos ("+(d.origem==="llm"?"IA":"regra")+" · prioridade "+(d.prioridade==null?"-":d.prioridade)+" · n="+num(c.n,0)+")"));
+ why.appendChild(document.createTextNode(d.justificativa||"sem justificativa"));body.appendChild(why);
  if(pp){var em=empKpis(pp.empresa||pp),cl=cliKpis(pp.cliente||pp);
-  card.appendChild(el("p",{"class":"mut"},"Empresa: "+em.map(function(k){return k[0]+" "+k[1]}).join("; ")+". Cliente: "+cl.map(function(k){return k[0]+" "+k[1]}).join("; ")+"."))}
- var st=el("span",{"class":"st"}),line=el("p");line.appendChild(el("span",null,"Status: "));line.appendChild(st);card.appendChild(line);
- var info=APST[p3]||{},cur=info.status||"pendente_gerente";
- function setSt(s,por){st.className="st "+s;st.textContent=(STL[s]||s)+(por?" (por "+por+")":"")}
- var ac=el("div",{"class":"acoes"}),nm=el("input",{type:"text",maxlength:80,placeholder:"Nome do gerente","aria-label":"Gerente (prefixo "+p3+")"}),
-  ba=el("button",{type:"button","class":"p"},"Aprovar"),br=el("button",{type:"button"},"Recusar"),
+  body.appendChild(el("p",{"class":"mut"},"Empresa: "+em.map(function(k){return k[0]+" "+k[1]}).join("; ")+". Cliente: "+cl.map(function(k){return k[0]+" "+k[1]}).join("; ")+"."))}
+ function setSt(s,por){node.setAttribute("data-st",s);st.className="chip "+s;st.textContent=(GLY[s]||"●")+" "+(STL[s]||s)+(por?" · "+por:"")}
+ var ac=el("div",{"class":"acoes"}),
+  ba=el("button",{type:"button","class":"ok"},"Aprovar"),br=el("button",{type:"button","class":"no"},"Recusar"),
   mo=el("input",{type:"text",maxlength:500,placeholder:"Motivo (opcional)","aria-label":"Motivo (prefixo "+p3+")"}),msg=el("span",{"class":"err",role:"alert"});
- var w=el("div");w.appendChild(el("label",null,"Gerente (obrigatório)"));w.appendChild(nm);ac.appendChild(w);
- var w2=el("div");w2.appendChild(el("label",null,"Motivo"));w2.appendChild(mo);ac.appendChild(w2);ac.appendChild(ba);ac.appendChild(br);
- function sync(){var ok=nm.value.trim().length>0;ba.disabled=!ok;br.disabled=!ok}
- nm.addEventListener("input",sync);sync();
- function enviar(acao){var g=nm.value.trim();if(!g){msg.textContent="Informe o nome do gerente.";return}
+ var w2=el("div",{"class":"mo"});w2.appendChild(el("label",null,"Motivo"));w2.appendChild(mo);ac.appendChild(w2);ac.appendChild(ba);ac.appendChild(br);
+ var hint=el("p",{"class":"mut",style:"flex-basis:100%;margin:0"},"Informe seu nome no topo da lista para liberar os botões.");
+ function sync(){var ok=NOME.value.trim().length>0;ba.disabled=!ok;br.disabled=!ok;hint.hidden=ok}
+ function enviar(acao){var g=NOME.value.trim();if(!g){msg.textContent="Informe o nome do gerente.";NOME.focus();return}
   ba.disabled=true;br.disabled=true;msg.textContent="";
   fetch("/api/aprovar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({p3:p3,acao:acao,gerente:g,motivo:mo.value.trim()})})
   .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.erro||"erro");return j})})
-  .then(function(){setSt(acao==="aprovar"?"aprovada":"recusada",g);ac.hidden=true})
+  .then(function(){APST[p3]={status:acao==="aprovar"?"aprovada":"recusada",gerente:g};setSt(APST[p3].status,g);ac.hidden=true;node.open=false;applyFilter();
+   for(var i=0;i<ROWS.length;i++){if(ROWS[i].status()==="pendente_gerente"){ROWS[i].node.open=true;break}}})
   .catch(function(e){msg.textContent=e.message;sync()})}
  ba.onclick=function(){enviar("aprovar")};br.onclick=function(){enviar("recusar")};
- setSt(cur,cur==="pendente_gerente"?"":info.gerente);
+ setSt(cur,cur==="pendente_gerente"?"":who);
  if(cur!=="pendente_gerente")ac.hidden=true;
- ac.appendChild(msg);card.appendChild(ac);return card}
+ ac.appendChild(hint);ac.appendChild(msg);body.appendChild(ac);node.appendChild(body);sync();
+ return {node:node,sync:sync,status:function(){return (APST[p3]&&APST[p3].status)||"pendente_gerente"}}}
 function bars(cs){var box=$("gbar");clear(box);if(!cs.length){box.appendChild(el("p",{"class":"mut"},"Sem dados."));return}
  var W=520,rh=68,L=110,T=22,H=T+cs.length*rh+6,half=W-L-20,s=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Pontualidade e margem por transportadora"},null,1);
  var mx=Math.max.apply(null,cs.map(function(c){return Math.abs(Number(c.margem_media)||0)}))||1;
