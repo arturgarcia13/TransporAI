@@ -104,5 +104,5 @@ Atualizado em 2026-11-07 (fim de sessão). Especificação em `intent.md` (v4.0;
 ## 7. Próxima ação imediata (atualizado após o MVP, 2026-11-07)
 
 - **Pronto e commitado:** Router por CEP, agente (modo offline), Normalizer, UI de tela única, 41 testes. ML avaliado: **empata** com o estatístico, não ligado (receipt `2026-11-07-mvp-router.md`).
-- **Falta para a demo:** (1) exportar `AI_PROXY_API_KEY` e fazer 1 chamada real em `explicar`/`consultar` (nunca exercitado); (2) olhar a UI no navegador; (3) grafo de 3 nós (LangGraph não instalado, pedir confirmação); (4) `feature_list`: UI e grafo seguem `passes:false`.
+- **Falta para a demo:** (1) olhar a UI no navegador; (2) grafo de 3 nós (LangGraph não instalado, pedir confirmação); (3) `feature_list`: UI e grafo seguem `passes:false`. LLM real já validado (receipt).
 - Risco: a "IA" visível hoje é o LLM com guardrail; o ML não agregou.

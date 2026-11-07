@@ -16,7 +16,7 @@ Commit inicial: 07c2af0 -> a0b765f + este · Data: 2026-11-07 · 4 agentes em pa
 - Normalizer no dado real: 25.020 entregues = passo1_entregas.load(); 1 linha `outro` (a de injecao).
 
 ## Riscos residuos
-- **Nenhuma chamada real ao LLM** (token `AI_PROXY_API_KEY` ausente): caminho HTTP e tool calling do proxy nao exercitados; hoje a "IA" em producao e o modo offline.
+- LLM real validado em 2026-11-07 (AI Proxy, modelo `latest`=gpt-6-astra): `explicar` ~5 s, `consultar` (tool calling) ~9 s, 2 chamadas; numeros passaram no guardrail; `custo_usd` segue None (proxy nao devolve custo). Correcoes: User-Agent (Cloudflare 1010), `tool_choice.name`, timeout 20 s. Token so via `AI_PROXY_API_KEY`.
 - UI nao verificada em navegador (JS/SVG nunca executados).
 - CEP 013xx recomenda carrier com n=0 por heranca da UF, com selo de baixa confianca.
 - Economia depende de capacidade/cota nao modelada; validacao em 2 cortes.
