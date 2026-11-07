@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Freight Router</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#5b6672;--bd:#d9dee4;--ac:#1a6ef0;--ok:#157a3d;--warn:#b45309;--bad:#b42318;--hl:#e8f1ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14171b;--card:#1d2127;--tx:#e8ebef;--mut:#9aa5b1;--bd:#333a43;--ac:#6ea8ff;--ok:#4cc380;--warn:#f0a53a;--bad:#ff7b6e;--hl:#1f3150}}
+:root[data-theme=dark]{--bg:#14171b;--card:#1d2127;--tx:#e8ebef;--mut:#9aa5b1;--bd:#333a43;--ac:#6ea8ff;--ok:#4cc380;--warn:#f0a53a;--bad:#ff7b6e;--hl:#1f3150}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,Segoe UI,sans-serif}
+main{max-width:900px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:1.3rem;margin:.3rem 0}h2{font-size:1rem;margin:0 0 .5rem}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-top:12px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+label{display:block;font-size:.85rem;color:var(--mut)}
+input[type=text]{font:inherit;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx);width:100%}
+button{font:inherit;padding:8px 14px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--tx);cursor:pointer}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.big{font-size:1.6rem;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:8px}
+.k{font-size:.8rem;color:var(--mut)}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.85rem;font-weight:600;border:1px solid currentColor}
+.alta{color:var(--ok)}.media{color:var(--warn)}.baixa{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--bd)}th:first-child,td:first-child{text-align:left}
+tr.rec{background:var(--hl);font-weight:700}
+.wrap{overflow-x:auto}
+.err{color:var(--bad)}.mut{color:var(--mut);font-size:.85rem}
+svg{width:100%;height:auto;max-height:300px}
+#warn{margin-top:8px;padding:8px;border-left:4px solid var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Smart Freight Router</h1><button id="tema" type="button" aria-label="Alternar tema">Tema</button></header>
+<form id="f" class="card row" autocomplete="off">
+ <div style="flex:1 1 160px"><label for="cep">CEP de destino</label>
+  <input id="cep" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000" value="01310-100"></div>
+ <div style="flex:2 1 240px"><label for="meta">Meta de pontualidade: <b id="mv">92%</b></label>
+  <input id="meta" type="range" min="0.80" max="0.99" step="0.01" value="0.92" style="width:100%"></div>
+ <button class="p" type="submit">Recomendar</button>
+</form>
+<div id="msg" class="err" role="alert"></div>
+<section id="res" hidden>
+ <div class="card"><h2>Recomendada</h2>
+  <div><span class="big" id="rc"></span> <span id="rconf" class="badge"></span></div>
+  <div id="warn" hidden></div>
+  <div class="grid" id="rk"></div>
+  <p class="mut" id="rfonte"></p></div>
+ <div class="card"><h2>Explicacao</h2><p id="exp" class="mut">Gerando explicacao...</p></div>
+ <div class="card"><h2>Alternativas (ordenadas por custo)</h2><div class="wrap"><table id="tb"></table></div></div>
+ <div class="card"><h2>Custo x pontualidade</h2><div id="gr"></div><p class="mut">Linha tracejada: meta. Ponto destacado: recomendada.</p></div>
+</section>
+<form id="q" class="card row">
+ <div style="flex:1 1 260px"><label for="pq">Pergunte em linguagem natural</label>
+  <input id="pq" type="text" maxlength="500" placeholder="Ex.: qual a mais barata para 30140-071 com 95%?"></div>
+ <button type="submit">Perguntar</button>
+ <div id="pa" style="flex-basis:100%"></div>
+</form>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var NS="http://www.w3.org/2000/svg";
+function el(t,a,txt,ns){var e=ns?document.createElementNS(NS,t):document.createElement(t);
+ for(var k in (a||{}))e.setAttribute(k,a[k]); if(txt!=null)e.textContent=String(txt); return e}
+function clear(n){while(n.firstChild)n.removeChild(n.firstChild)}
+function brl(v){return v==null?"-":"R$ "+Number(v).toFixed(2).replace(".",",")}
+function pct(v){return v==null?"-":(Number(v)*100).toFixed(1).replace(".",",")+"%"}
+try{var t=localStorage.getItem("tema");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}
+$("tema").onclick=function(){var d=document.documentElement,
+ cur=d.getAttribute("data-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"),
+ n=cur==="dark"?"light":"dark";d.setAttribute("data-theme",n);try{localStorage.setItem("tema",n)}catch(e){}};
+$("cep").addEventListener("input",function(){var d=this.value.replace(/\D/g,"").slice(0,8);
+ this.value=d.length>5?d.slice(0,5)+"-"+d.slice(5):d});
+$("meta").addEventListener("input",function(){$("mv").textContent=Math.round(this.value*100)+"%"});
+function get(url){return fetch(url).then(function(r){return r.json().then(function(j){
+ if(!r.ok)throw new Error(j.erro||"erro");return j})})}
+var seq=0;
+$("f").addEventListener("submit",function(ev){ev.preventDefault();
+ var cep=$("cep").value,meta=$("meta").value,my=++seq,qs="?cep="+encodeURIComponent(cep)+"&meta="+encodeURIComponent(meta);
+ $("msg").textContent="";
+ get("/api/recomendar"+qs).then(function(r){if(my!==seq)return;render(r);
+  $("exp").textContent="Gerando explicacao...";
+  get("/api/explicar"+qs).then(function(x){if(my!==seq)return;
+   $("exp").textContent=x.texto+(x.usou_llm?" (gerada por IA, custo US$ "+Number(x.custo_usd).toFixed(4)+")":" (gerada por regra)")})
+  .catch(function(){if(my===seq)$("exp").textContent=r.motivo})
+ }).catch(function(e){$("msg").textContent=e.message;$("res").hidden=true})});
+function render(r){
+ var rec=r.recomendada;$("res").hidden=false;
+ $("rc").textContent=rec.carrier;
+ var b=$("rconf");b.className="badge "+(["alta","media","baixa"].indexOf(r.confianca)>=0?r.confianca:"baixa");
+ b.textContent=r.confianca==="baixa"?"BAIXA CONFIANCA":"confianca "+r.confianca;
+ var w=$("warn");clear(w);w.hidden=true;
+ if(r.confianca==="baixa"){w.hidden=false;w.appendChild(el("div",null,"Poucos dados para este CEP"+(r.fonte!=="p3"?" (estimativa por "+(r.fonte==="uf"?"UF":"media nacional")+")":" (n="+rec.n+")")+": trate a recomendacao com cautela."))}
+ if(!r.meta_atingivel){w.hidden=false;w.appendChild(el("div",null,"Nenhuma transportadora atinge a meta; mostrando a de maior pontualidade."))}
+ var g=$("rk");clear(g);
+ [["Custo",brl(rec.custo)],["Prazo exibido",rec.prazo_exibido+" dias uteis"],["Pontualidade",pct(rec.p_pontual)],
+  ["Mediana real",rec.mediana_T==null?"-":rec.mediana_T+" dias"],["P90 real",rec.p90_T==null?"-":rec.p90_T+" dias"],["Amostra (n)",rec.n]]
+ .forEach(function(p){var d=el("div");d.appendChild(el("div",{"class":"k"},p[0]));d.appendChild(el("div",{style:"font-weight:600"},p[1]));g.appendChild(d)});
+ $("rfonte").textContent="CEP "+r.cep+" | UF "+(r.uf||"?")+" | base: "+r.fonte;
+ var tb=$("tb");clear(tb);var h=el("tr");["Transportadora","Custo","Prazo","Pontualidade","n"].forEach(function(c){h.appendChild(el("th",null,c))});tb.appendChild(h);
+ r.alternativas.forEach(function(a){var tr=el("tr",a.carrier===rec.carrier?{"class":"rec"}:null);
+  [a.carrier+(a.carrier===rec.carrier?" (recomendada)":""),brl(a.custo),a.prazo_exibido+" d.u.",pct(a.p_pontual),a.n].forEach(function(c){tr.appendChild(el("td",null,c))});tb.appendChild(tr)});
+ chart(r)}
+function chart(r){
+ var W=520,H=280,L=52,B=40,T=14,R=14,alts=r.alternativas,rec=r.recomendada,
+ cs=alts.map(function(a){return a.custo}),ps=alts.map(function(a){return a.p_pontual}).concat([r.meta]);
+ var c0=Math.min.apply(null,cs),c1=Math.max.apply(null,cs),p0=Math.min.apply(null,ps),p1=Math.max.apply(null,ps);
+ if(c1===c0){c1+=1;c0-=1}if(p1===p0){p1+=.01;p0-=.01}
+ var pp=(p1-p0)*.1;p0=Math.max(0,p0-pp);p1=Math.min(1,p1+pp);
+ function X(c){return L+(c-c0)/(c1-c0)*(W-L-R)}function Y(p){return H-B-(p-p0)/(p1-p0)*(H-B-T)}
+ var s=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Grafico custo por pontualidade"},null,1),
+ col="currentColor";
+ s.appendChild(el("line",{x1:L,y1:T,x2:L,y2:H-B,stroke:col,"stroke-opacity":.4},null,1));
+ s.appendChild(el("line",{x1:L,y1:H-B,x2:W-R,y2:H-B,stroke:col,"stroke-opacity":.4},null,1));
+ var ym=Y(r.meta);
+ s.appendChild(el("line",{x1:L,y1:ym,x2:W-R,y2:ym,stroke:"var(--warn)","stroke-dasharray":"5 4"},null,1));
+ s.appendChild(el("text",{x:W-R,y:ym-4,"text-anchor":"end","font-size":11,fill:"var(--warn)"},"meta "+pct(r.meta),1));
+ for(var i=0;i<=3;i++){var cv=c0+(c1-c0)*i/3,pv=p0+(p1-p0)*i/3;
+  s.appendChild(el("text",{x:X(cv),y:H-B+16,"text-anchor":"middle","font-size":11,fill:col},brl(cv),1));
+  s.appendChild(el("text",{x:L-6,y:Y(pv)+4,"text-anchor":"end","font-size":11,fill:col},(pv*100).toFixed(0)+"%",1))}
+ s.appendChild(el("text",{x:(L+W-R)/2,y:H-4,"text-anchor":"middle","font-size":12,fill:col},"Custo (R$)",1));
+ s.appendChild(el("text",{x:12,y:(T+H-B)/2,"font-size":12,fill:col,transform:"rotate(-90 12 "+(T+H-B)/2+")","text-anchor":"middle"},"Pontualidade",1));
+ alts.forEach(function(a){var isr=a.carrier===rec.carrier,x=X(a.custo),y=Y(a.p_pontual);
+  s.appendChild(el("circle",{cx:x,cy:y,r:isr?8:5,fill:isr?"var(--ac)":"var(--mut)",stroke:isr?"var(--tx)":"none","stroke-width":2},null,1));
+  s.appendChild(el("text",{x:x,y:y-11,"text-anchor":"middle","font-size":11,fill:col,"font-weight":isr?700:400},a.carrier,1))});
+ var g=$("gr");clear(g);g.appendChild(s)}
+$("q").addEventListener("submit",function(ev){ev.preventDefault();var q=$("pq").value.trim(),o=$("pa");if(!q)return;
+ clear(o);o.appendChild(el("span",{"class":"mut"},"Consultando..."));
+ get("/api/perguntar?q="+encodeURIComponent(q)).then(function(j){clear(o);
+  o.appendChild(el("p",null,j.texto!=null?j.texto:(j.resposta!=null?j.resposta:JSON.stringify(j))));
+  if(j.custo_usd!=null)o.appendChild(el("span",{"class":"mut"},(j.usou_llm?"IA":"regra")+" | US$ "+Number(j.custo_usd).toFixed(4)))})
+ .catch(function(e){clear(o);o.appendChild(el("span",{"class":"err"},e.message))})});
+})();
+</script>
+</body>
+</html>
