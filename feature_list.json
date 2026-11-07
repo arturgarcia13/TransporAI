@@ -18,8 +18,8 @@
       "d* da celula fica proximo ao da UF (shrinkage)",
       "Celula sem lastro: low_confidence=true, d=30, w<1"
     ],
-    "passes": false,
-    "evidence": "parcial: shrinkage e low_confidence testados (test_cenario_b_*); falta w<1 no solver (passo 4)"
+    "passes": true,
+    "evidence": "tests/test_solver.py::test_cenario_b_low_confidence_nao_recebe_100 + test_dstar (10 passed, 2026-11-07)"
   },
   {
     "category": "functional",
@@ -29,7 +29,8 @@
       "solve_policy() respeita B_max",
       "Aumentar sensibilidade ao prazo reduz prazo prometido"
     ],
-    "passes": false
+    "passes": true,
+    "evidence": "tests/test_solver.py::test_cenario_c_* (sensibilidade ao prazo; B_max) - 10 passed, 2026-11-07"
   },
   {
     "category": "functional",
@@ -39,7 +40,8 @@
       "Carga nao excede L_max sem folga",
       "Folga gera alerta e penalidade no objetivo"
     ],
-    "passes": false
+    "passes": true,
+    "evidence": "tests/test_solver.py::test_cenario_d_* (L_max, folga s+, take-or-pay s-) - 10 passed, 2026-11-07"
   },
   {
     "category": "functional",

@@ -1,4 +1,4 @@
-﻿# progress.md — Smart Freight Router (Desafio 3 · Transportes)
+# progress.md — Smart Freight Router (Desafio 3 · Transportes)
 
 Atualizado em 2026-11-07. Especificação completa em `intent.md` (v4.0).
 
@@ -115,5 +115,6 @@ Evidência: saída do script sobre os 39.613 envios e os 5 portais (status por t
 
 ## 7. Próxima ação imediata
 
-Passo 3 feito (2026-11-07): `src/freight/dstar.py` + `tests/test_dstar.py` (5 passed); `feature_list.json`: A e E passam, B parcial (falta w<1 no solver). Receipt em `receipts/2026-11-07-calc-d-star.md`.
-Próximo: Passo 4, `solve_policy()` com folgas e fixtures C e D. Antes (rápido): investigar anomalia do gap 3 em `cotacoes_frete` e usar o teste A/B de `historico_regras_site` como controle de frete na conversão logit. Sem aprovação pendente.
+Passo 4 feito (2026-11-07): `src/freight/solver.py` + `tests/test_solver.py` (10 passed no total); `feature_list.json`: A, B, C, D, E passam. Receipt em `receipts/2026-11-07-solve-policy.md`.
+Riscos: latência do MIP com milhares de CEPs não medida; logit usa hipóteses (conversão plana nos dados).
+Próximo: Passo 5, backtest 80/20 (calibrar m e z) com dados reais; antes, medir latência do solver com ~594 CEPs sintéticos e investigar o gap 3 de `cotacoes_frete`. Sem aprovação pendente.
