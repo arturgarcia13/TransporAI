@@ -6,10 +6,10 @@ and add a part only after a measured failure justifies it.
 
 ## Commands
 Fill these in. They cannot be inferred from the code and the checks below depend on them.
-- Install: `<cmd>`
-- Single test file: `<cmd>`
-- Typecheck / lint: `<cmd>`
-- End-to-end check: `<cmd>`
+- Install: `C:\Users\Notebook\AppData\Local\Programs\Python\Python312\python.exe -m pip install ortools pandas pytest` (Python fora do PATH; usar caminho completo)
+- Single test file: `C:\Users\Notebook\AppData\Local\Programs\Python\Python312\python.exe -m pytest tests/<arquivo>.py -q`
+- Typecheck / lint: `C:\Users\Notebook\AppData\Local\Programs\Python\Python312\python.exe -m compileall -q src scripts tests` (so sintaxe; linter nao instalado)
+- End-to-end check: `C:\Users\Notebook\AppData\Local\Programs\Python\Python312\python.exe -m pytest tests -q` (ate existir UI; depois, navegador)
 - Environment sanity check: `./init.sh`
 
 ## 1. Task contract (before any action)

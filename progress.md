@@ -103,6 +103,6 @@ Evidência: `Import-Csv` + `Group-Object` sobre `checkout_conversao.csv` (70.133
 
 ## 7. Próxima ação imediata
 
-1. Preencher a seção Commands do `CLAUDE.md` (Python por caminho completo, `pytest`), criar `init.sh` (verifica Python, pacotes, caminho da base) e `feature_list.json` (cenários A–E, `passes: false`). Sem aprovação pendente.
-2. Concluir o Passo 1 com Python (script em `scripts/`, versionado): data de entrega por envio a partir dos portais, % no prazo por transportadora, cobertura dos portais, `cotacoes_frete`/`historico_regras_site`; atualizar `intent.md` §8.
+Feito em 2026-11-07: `CLAUDE.md` Commands preenchido; `init.sh` criado (saída `init.sh: OK`: Python 3.12.10, ortools 9.15.6755, pandas 3.1.1, pytest 9.2.0); `feature_list.json` criado (9 itens: cenários A–E, backtest, normalizador, grafo, UI; todos `passes: false`). Lint real ainda não instalado (usa `compileall`).
 
+Próximo: concluir o Passo 1 com Python (script versionado em `scripts/`): data de entrega por envio a partir dos portais, % no prazo por transportadora, cobertura dos portais, `cotacoes_frete`/`historico_regras_site`; depois atualizar `intent.md` §8 com 4b/4c. Sem aprovação pendente.
