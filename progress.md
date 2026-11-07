@@ -115,4 +115,5 @@ Evidência: saída do script sobre os 39.613 envios e os 5 portais (status por t
 
 ## 7. Próxima ação imediata
 
-Passo 1 concluído em dados (4b–4e). Falta apenas **atualizar `intent.md` §8** com 4b–4e. Depois, Passo 3: `calc_d_star()` com fixtures dos cenários A e B (criar `src/` e `tests/`). Investigar antes a anomalia do gap 3 em `cotacoes_frete` e usar o teste A/B de `historico_regras_site` como controle de frete na conversão. Sem aprovação pendente.
+Passo 3 feito (2026-11-07): `src/freight/dstar.py` + `tests/test_dstar.py` (5 passed); `feature_list.json`: A e E passam, B parcial (falta w<1 no solver). Receipt em `receipts/2026-11-07-calc-d-star.md`.
+Próximo: Passo 4, `solve_policy()` com folgas e fixtures C e D. Antes (rápido): investigar anomalia do gap 3 em `cotacoes_frete` e usar o teste A/B de `historico_regras_site` como controle de frete na conversão logit. Sem aprovação pendente.
