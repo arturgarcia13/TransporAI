@@ -94,3 +94,9 @@ def test_injecao_no_dado_nao_muda_regra():
 
 def test_extrair_json_texto_livre():
     assert ad.extrair_json('Segue: [{"a": 1}] fim') == [{"a": 1}]
+
+
+def test_regra_entende_confianca_em_texto():
+    cand = [dict(CAND[0], carrier="TransB", confianca="alta", delta_ev_sessao=0.01),
+            dict(CAND[0], carrier="TransC", confianca="baixa", delta_ev_sessao=0.05)]
+    assert ad.decidir_regra(cand)[0]["transportadora"] == "TransB"
