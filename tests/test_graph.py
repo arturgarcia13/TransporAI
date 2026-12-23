@@ -97,3 +97,19 @@ def test_executar_fluxo_v2_pendente_gerente():
     assert all(d["status"] == STATUS_PENDENTE and d["aprovador"] is None for d in r["decisoes"])
     assert r["violacoes"][0]["regra"] == "fora_das_candidatas" and r["impacto"]["n"] == 1
     assert r["narrativa"]["usou_llm"] is False
+
+
+def test_concentracao_com_o_veto_real():
+    """Regressao: o veto recebia decisoes sem 'acao' e nunca cortava nada."""
+    cs = [cand(i, "B", ev=float(10 - i)) for i in range(6)] + [cand(i, "C", ev=1.0) for i in range(6, 10)]
+    aprov, viol = gate([dec(i, "B" if i < 6 else "C") for i in range(10)], cs, P)
+    por = [a["transportadora"] for a in aprov]
+    assert por.count("B") == 4 and por.count("C") == 4  # 40% de 10
+    assert None not in por
+    assert sorted(x["p3"] for x in viol if x["regra"] == "concentracao") == ["004", "005"]
+
+
+def test_base_completa_respeita_o_limite_por_transportadora():
+    r = executar()
+    por = [d["transportadora"] for d in r["decisoes"]]
+    assert por and max(por.count(c) for c in set(por)) / len(por) <= 0.4

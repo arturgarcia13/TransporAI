@@ -77,8 +77,17 @@ def _arred(o):
 
 
 # ---------- fallback deterministico ----------
+_NIVEL = {"baixa": 0.0, "media": 1.0, "alta": 2.0}  # rotulos de decisao._confianca
+
+
+def _conf(c: dict, d=None):
+    """Confianca como numero. Aceita o rotulo (baixa/media/alta) ou um valor numerico."""
+    v = c.get("confianca")
+    return _NIVEL.get(v.lower(), d) if isinstance(v, str) else _f(v, d)
+
+
 def _confianca_media(candidatas: list):
-    v = [_f(c.get("confianca"), None) for c in candidatas or [] if isinstance(c, dict)]
+    v = [_conf(c) for c in candidatas or [] if isinstance(c, dict)]
     v = [x for x in v if x is not None]
     return sum(v) / len(v) if v else None
 
@@ -99,7 +108,7 @@ def decidir_regra(candidatas: list, conflitos: dict | None = None, params=None, 
     for p3, cs in _por_prefixo(candidatas).items():
         if so is not None and p3 not in so:
             continue
-        ok = [c for c in cs if media is None or _f(c.get("confianca"), media) >= media] or cs
+        ok = [c for c in cs if media is None or _conf(c, media) >= media] or cs
         c = max(ok, key=lambda x: _f(x.get("delta_ev_sessao"), float("-inf")))
         res.append({"p3": p3, "acao": "aceitar", "transportadora": str(_carrier(c)), "prioridade": 0,
                     "justificativa": _just_regra(c), "origem": "regra", "_ev": _f(c.get("delta_ev_sessao"))})

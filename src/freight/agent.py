@@ -10,7 +10,8 @@ import os
 import re
 import urllib.request
 
-BASE_URL = "https://ai-proxy.gogroupbr.com/v1"
+# Proxy compativel com a API da OpenAI. O padrao e o do hackathon; troque com AI_PROXY_BASE_URL.
+BASE_URL = os.environ.get("AI_PROXY_BASE_URL", "https://ai-proxy.gogroupbr.com/v1")
 TIMEOUT = 20.0  # explicar roda assincrono na UI; modelo "latest" leva ~5 s
 META_MIN, META_MAX, META_PADRAO = 0.5, 0.99, 0.92
 

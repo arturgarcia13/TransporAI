@@ -84,14 +84,19 @@ def _vetar_padrao(decisoes: list[dict], limite_share: float) -> tuple[list[dict]
     except ImportError:
         return _vetar_local(decisoes, limite_share)
     out, viol = vetar_concentracao(decisoes, limite_share=limite_share)
-    return list(out), [dict(v) for v in viol]
+    linhas = [{"p3": p3, "regra": "concentracao",
+               "detalhe": f"{v['carrier']} passaria de {limite_share:.0%} das trocas (maximo {v['cap']})"}
+              for v in viol for p3 in v["cortadas"]]
+    # o veto devolve as cortadas com acao="recusar": elas nao podem seguir como aceitas
+    return [d for d in out if d.get("acao") == "aceitar"], linhas
 
 
 # ----------------------------------------------------------------- gate (puro)
 def gate(decisoes: Any, candidatas: Any, params: Any = None, vetar: Callable | None = None) -> tuple[list[dict], list[dict]]:
     """Valida decisoes do decisor contra as candidatas. Retorna (decisoes_finais, violacoes).
     Regras: acao aceitar; p3 e transportadora devem estar nas candidatas; meta; n_min; delta_ev>0;
-    1 por prefixo; max_mudancas; concentracao por transportadora; teto por UF. Texto livre ignorado.
+    1 por prefixo; max_mudancas; teto por UF; concentracao por transportadora (por ultimo, sobre a lista que sobra).
+    Texto livre ignorado.
     Teto por UF: denominador = params.envios_uf[uf] se informado, senao soma de envios_semana das candidatas da UF."""
     meta = _p(params, "meta", 0.92)
     n_min = _p(params, "n_min", 10)
@@ -125,7 +130,7 @@ def gate(decisoes: Any, candidatas: Any, params: Any = None, vetar: Callable | N
             v(p3, "sem_mudanca", "transportadora igual a atual")
         else:
             pr = _num(d.get("prioridade"))
-            validas.append({**c, "p3": p3, "recomendada": c["carrier"], "transportadora": c["carrier"],
+            validas.append({**c, "p3": p3, "acao": "aceitar", "recomendada": c["carrier"], "transportadora": c["carrier"],
                             "prioridade": d.get("prioridade", 0), "justificativa": str(d.get("justificativa", ""))[:300],
                             "origem": d.get("origem", "regra"), "delta_ev_sessao": ev,
                             "_ord": pr if pr is not None else 1e9})
@@ -144,11 +149,7 @@ def gate(decisoes: Any, candidatas: Any, params: Any = None, vetar: Callable | N
         v(d["p3"], "max_mudancas", f"excede o limite de {max_mud} mudancas (menor delta_ev)")
     lista = lista[:max_mud]
 
-    # 4) concentracao por transportadora
-    lista, vc = vetar(lista, LIMITE_SHARE)
-    viol += [dict(x) for x in vc]
-
-    # 5) teto de desvio por UF
+    # 4) teto de desvio por UF
     envios_uf = _p(params, "envios_uf", None)
     if not envios_uf:
         envios_uf, vistos = {}, set()
@@ -168,6 +169,10 @@ def gate(decisoes: Any, candidatas: Any, params: Any = None, vetar: Callable | N
             continue
         gasto[d.get("uf")] = gasto.get(d.get("uf"), 0) + env
         final.append(d)
+
+    # 5) concentracao por transportadora
+    final, vc = vetar(final, LIMITE_SHARE)
+    viol += [dict(x) for x in vc]
 
     saida = []
     for d in final:

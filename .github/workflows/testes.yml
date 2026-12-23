@@ -1,0 +1,26 @@
+name: testes
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Lint e testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependências
+        run: pip install -r requirements.txt ruff==0.17.8
+      - name: Erros de lint
+        run: ruff check --select E9,F --ignore F841 .
+      - name: Testes sem chave de IA
+        run: python -m pytest tests -q
