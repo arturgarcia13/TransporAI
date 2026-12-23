@@ -4,7 +4,7 @@ T = dias corridos de data_postagem ate a entrega (31 = censurado: falha, ou nao 
 com idade > 31 dias na data de referencia). Nao entregue e ainda dentro da janela = descartado.
 Uso: python -I scripts/passo5_backtest.py
 """
-import sys, glob, itertools
+import sys, itertools
 from pathlib import Path
 import pandas as pd
 
