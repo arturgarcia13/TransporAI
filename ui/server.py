@@ -244,6 +244,9 @@ def make_handler(router, gestor_exec=None, aprovacao_store=None):
             try:
                 if u.path != "/api/aprovar":
                     return self._send(404, {"erro": "nao encontrado"})
+                # exige JSON: um formulario de outro site nao consegue aprovar em nome do gerente
+                if self.headers.get_content_type() != "application/json":
+                    raise ValueError("envie o corpo como application/json")
                 n = int(self.headers.get("Content-Length") or 0)
                 if n <= 0 or n > 10000:
                     raise ValueError("corpo ausente ou grande demais")
